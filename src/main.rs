@@ -1,28 +1,46 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod app;
 mod auth;
+mod commands;
 mod config;
 mod download;
+mod fabric;
 mod install;
+mod instances;
 mod java;
 mod launch;
 mod report;
-mod theme;
 mod versions;
 
-fn main() -> eframe::Result<()> {
-    let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default()
-            .with_title("Rust Launcher")
-            .with_icon(theme::window_icon())
-            .with_inner_size([960.0, 620.0])
-            .with_min_inner_size([760.0, 520.0]),
-        ..Default::default()
-    };
-    eframe::run_native(
-        "Rust Launcher",
-        options,
-        Box::new(|cc| Ok(Box::new(app::App::new(cc)))),
-    )
+use tauri::Manager;
+
+fn main() {
+    tauri::Builder::default()
+        .manage(commands::AppState::new())
+        .setup(|app| {
+            let st = app.state::<commands::AppState>();
+            st.rep.set_app(app.handle().clone());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_status,
+            commands::get_settings,
+            commands::save_settings,
+            commands::list_versions,
+            commands::list_instances,
+            commands::instance_cover,
+            commands::create_instance,
+            commands::update_instance,
+            commands::delete_instance,
+            commands::open_folder,
+            commands::open_url,
+            commands::get_log,
+            commands::launch,
+            commands::login,
+            commands::cancel_login,
+            commands::logout,
+            commands::skin_url,
+        ])
+        .run(tauri::generate_context!())
+        .expect("Nie udało się uruchomić Rust Launchera");
 }

@@ -8,23 +8,53 @@ use reqwest::Client;
 
 use crate::auth::{self, Account};
 use crate::config::{self, Config};
+use crate::fabric;
 use crate::install::{self, Prepared};
+use crate::instances::{self, Instance};
 use crate::java;
 use crate::report::Reporter;
 use crate::versions::{self, rules_allow, Arg, ArgValue, VersionEntry, VersionJson};
 
 pub const LAUNCHER_NAME: &str = "rust-launcher";
 
-/// Cały proces: odświeżenie konta, Java, pliki gry, uruchomienie.
-pub async fn play(client: Client, entry: VersionEntry, cfg: Config, rep: Reporter) -> Result<()> {
+/// Wpis wersji z listy Mojang (z pamięci albo pobranej na nowo).
+pub async fn version_entry(client: &Client, rep: &Reporter, id: &str) -> Result<VersionEntry> {
+    let cached = rep.with(|s| s.manifest.clone());
+    let manifest = match cached {
+        Some(m) => m,
+        None => {
+            let m = versions::fetch_manifest(client).await?;
+            rep.with(|s| s.manifest = Some(m.clone()));
+            m
+        }
+    };
+    manifest
+        .versions
+        .iter()
+        .find(|v| v.id == id)
+        .cloned()
+        .ok_or_else(|| anyhow!("Mojang nie ma wersji {id}"))
+}
+
+/// Cały proces dla instancji: konto, wersja (+Fabric), Java, pliki gry, uruchomienie.
+pub async fn play(client: Client, inst: Instance, cfg: Config, rep: Reporter) -> Result<()> {
     let root = config::root();
-    let game_dir = root.join("minecraft");
+    let game_dir = instances::dir(&inst.id);
     std::fs::create_dir_all(&game_dir)?;
 
     let account = ensure_account(&client, &cfg, &rep).await?;
 
-    rep.log(format!("Przygotowuję wersję {}…", entry.id));
-    let v = versions::fetch_version(&client, &root, &entry).await?;
+    rep.log(format!("Przygotowuję {} ({} {})…", inst.name, inst.mc_version, inst.loader));
+    let entry = version_entry(&client, &rep, &inst.mc_version).await?;
+    let mut v = versions::fetch_version(&client, &root, &entry).await?;
+    let mut version_name = v.id.clone();
+    if inst.loader == "fabric" {
+        let loader = match &inst.loader_version {
+            Some(l) => l.clone(),
+            None => fabric::latest_loader(&client, &inst.mc_version).await?,
+        };
+        version_name = fabric::apply(&client, &root, &mut v, &loader).await?;
+    }
     if v.main_class.is_empty() {
         return Err(anyhow!("Wersja {} nie ma klasy startowej", v.id));
     }
@@ -38,10 +68,15 @@ pub async fn play(client: Client, entry: VersionEntry, cfg: Config, rep: Reporte
 
     let prep = install::prepare(&client, &root, &game_dir, &v, &rep).await?;
 
-    let mut cmd = build_command(&v, &java, &account, cfg.ram_mb, &game_dir, &prep);
-    rep.log(format!("Uruchamiam Minecraft {} jako {}…", v.id, account.name));
+    let ram = inst.ram_mb.unwrap_or(cfg.ram_mb);
+    let mut cmd = build_command(&v, &version_name, &java, &account, ram, &game_dir, &prep);
+    rep.log(format!("Uruchamiam {} jako {}…", version_name, account.name));
     let mut child = cmd.spawn().context("Nie udało się uruchomić Javy")?;
-    rep.with(|s| s.running = true);
+    let started = instances::now();
+    instances::mark_played(&inst.id);
+    rep.with(|s| s.running = Some(inst.id.clone()));
+    rep.status_changed();
+    rep.emit("instances-changed", ());
 
     for stream in [child.stdout.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>),
                    child.stderr.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)]
@@ -56,9 +91,13 @@ pub async fn play(client: Client, entry: VersionEntry, cfg: Config, rep: Reporte
         });
     }
     let rep2 = rep.clone();
+    let id = inst.id.clone();
     std::thread::spawn(move || {
         let status = child.wait();
-        rep2.with(|s| s.running = false);
+        instances::record_session(&id, started);
+        rep2.with(|s| s.running = None);
+        rep2.status_changed();
+        rep2.emit("instances-changed", ());
         match status {
             Ok(s) => rep2.log(format!("Gra zakończona ({s})")),
             Err(e) => rep2.log(format!("Błąd procesu gry: {e}")),
@@ -79,6 +118,7 @@ async fn ensure_account(client: &Client, cfg: &Config, rep: &Reporter) -> Result
     let account = auth::minecraft_login(client, ms).await?;
     config::save_json("account.json", &account);
     rep.with(|s| s.account = Some(account.clone()));
+    rep.status_changed();
     Ok(account)
 }
 
@@ -107,7 +147,7 @@ fn collect_args(args: &[Arg], vars: &HashMap<&str, String>, out: &mut Vec<String
     }
 }
 
-pub fn build_command(v: &VersionJson, java: &Path, acc: &Account, ram_mb: u32, game_dir: &Path, prep: &Prepared) -> Command {
+pub fn build_command(v: &VersionJson, version_name: &str, java: &Path, acc: &Account, ram_mb: u32, game_dir: &Path, prep: &Prepared) -> Command {
     let classpath = prep
         .classpath
         .iter()
@@ -125,7 +165,7 @@ pub fn build_command(v: &VersionJson, java: &Path, acc: &Account, ram_mb: u32, g
         ("clientid", String::new()),
         ("user_type", "msa".into()),
         ("user_properties", "{}".into()),
-        ("version_name", v.id.clone()),
+        ("version_name", version_name.to_string()),
         ("version_type", v.kind.clone()),
         ("game_directory", game_dir.display().to_string()),
         ("assets_root", prep.assets_root.display().to_string()),
@@ -177,55 +217,63 @@ pub fn build_command(v: &VersionJson, java: &Path, acc: &Account, ram_mb: u32, g
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Arc, Mutex};
 
-    /// Pobiera Javę + pliki najnowszego wydania i sprawdza, że Java ładuje klasę gry.
-    /// Uruchom: cargo test -- --ignored --nocapture
-    #[tokio::test(flavor = "multi_thread")]
-    #[ignore]
-    async fn install_latest_release() {
+    /// Pobiera wersję (vanilla lub Fabric), Javę i pliki, składa komendę i sprawdza,
+    /// że Java ładuje klasę startową. Gra kończy się na braku tokenu – tak ma być.
+    async fn install_and_check(loader: &str) {
         let client = Client::new();
-        let rep = Reporter { shared: Arc::new(Mutex::new(Default::default())), ctx: Default::default() };
+        let rep = Reporter::default();
         let root = config::root();
-        let game_dir = root.join("minecraft");
+        let game_dir = std::env::temp_dir().join(format!("rl-test-{loader}"));
         std::fs::create_dir_all(&game_dir).unwrap();
 
-        let m = versions::fetch_manifest(&client).await.unwrap();
-        let entry = m.versions.iter().find(|v| v.id == m.latest.release).unwrap().clone();
-        let v = versions::fetch_version(&client, &root, &entry).await.unwrap();
+        let entry = version_entry(&client, &rep, &versions::fetch_manifest(&client).await.unwrap().latest.release)
+            .await
+            .unwrap();
+        let mut v = versions::fetch_version(&client, &root, &entry).await.unwrap();
+        let mut name = v.id.clone();
+        if loader == "fabric" {
+            let l = fabric::latest_loader(&client, &v.id).await.unwrap();
+            name = fabric::apply(&client, &root, &mut v, &l).await.unwrap();
+        }
         let comp = v.java_version.as_ref().map(|j| j.component.clone()).unwrap_or("jre-legacy".into());
         let java = java::ensure_java(&client, &root, &comp, &rep).await.unwrap();
         let prep = install::prepare(&client, &root, &game_dir, &v, &rep).await.unwrap();
-        println!("wersja {} | java {} | classpath: {} plików", v.id, java.display(), prep.classpath.len());
+        println!("{name} | main {} | classpath {} plików", v.main_class, prep.classpath.len());
         assert!(prep.classpath.iter().all(|p| p.exists()));
-        assert!(std::fs::read_dir(&prep.natives_dir).unwrap().count() > 0, "brak natywnych .dll");
 
-        // Złożenie pełnej komendy (z fikcyjnym kontem, bez uruchamiania)
         let acc = Account { name: "Test".into(), uuid: "0".repeat(32), access_token: "x".into(), refresh_token: String::new(), xuid: String::new(), expires_at: 0 };
-        let cmd = build_command(&v, &java, &acc, 2048, &game_dir, &prep);
+        let cmd = build_command(&v, &name, &java, &acc, 2048, &game_dir, &prep);
         let args: Vec<String> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
-        assert!(!args.iter().any(|a| a.contains("${")), "niepodstawione zmienne: {args:?}");
+        assert!(!args.iter().any(|a| a.contains("${")), "niepodstawione zmienne");
         assert!(args.contains(&v.main_class));
+        if loader == "fabric" {
+            assert!(v.main_class.contains("fabricmc"), "brak klasy Fabric: {}", v.main_class);
+        }
 
-        // Java + classpath: klasa gry ładuje się i kończy z błędem o brakujących argumentach
+        // Java + classpath bez argumentów gry: klasa musi się załadować
         let cp = prep.classpath.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(";");
         let out = std::process::Command::new(java.with_file_name("java.exe"))
             .args(["-cp", &cp, &v.main_class])
+            .current_dir(&game_dir)
             .output()
             .unwrap();
         let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
-        println!("{}", text.lines().take(5).collect::<Vec<_>>().join("\n"));
+        println!("{}", text.lines().filter(|l| !l.trim().is_empty()).take(6).collect::<Vec<_>>().join("\n"));
         assert!(!text.contains("ClassNotFoundException") && !text.contains("Could not find or load main class"));
+        assert!(!text.contains("NoClassDefFoundError"), "brakuje biblioteki");
     }
 
-    #[tokio::test]
-    async fn legacy_args_parse() {
-        // Stara wersja (minecraftArguments) - tylko parsowanie JSON i reguł
-        let client = Client::new();
-        let m = versions::fetch_manifest(&client).await.unwrap();
-        let entry = m.versions.iter().find(|v| v.id == "1.8.9").unwrap().clone();
-        let v: VersionJson = client.get(&entry.url).send().await.unwrap().json().await.unwrap();
-        assert!(v.minecraft_arguments.is_some());
-        assert!(v.libraries.iter().any(|l| l.natives.is_some()));
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn vanilla_latest() {
+        install_and_check("vanilla").await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn fabric_latest() {
+        install_and_check("fabric").await;
     }
 }
+

@@ -107,6 +107,10 @@ pub struct Library {
     pub downloads: Option<LibDownloads>,
     pub rules: Option<Vec<Rule>>,
     pub natives: Option<HashMap<String, String>>,
+    /// Repozytorium Maven (biblioteki Fabric nie mają sekcji "downloads")
+    pub url: Option<String>,
+    pub sha1: Option<String>,
+    pub size: Option<u64>,
 }
 
 #[derive(Deserialize)]

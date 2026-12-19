@@ -65,6 +65,19 @@ pub async fn prepare(client: &Client, root: &Path, game_dir: &Path, v: &VersionJ
             if seen.insert(path.clone()) {
                 classpath.push(path);
             }
+        } else if let (None, Some(base)) = (downloads, &lib.url) {
+            // Biblioteka z repozytorium Maven (np. Fabric)
+            let rel = maven_path(&lib.name);
+            let path = libs_dir.join(&rel);
+            jobs.push(Job {
+                url: format!("{}/{}", base.trim_end_matches('/'), rel),
+                path: path.clone(),
+                sha1: lib.sha1.clone(),
+                size: lib.size,
+            });
+            if seen.insert(path.clone()) {
+                classpath.push(path);
+            }
         }
 
         // Stare wersje: natywne w "classifiers"

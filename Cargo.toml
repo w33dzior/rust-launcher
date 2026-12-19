@@ -1,10 +1,13 @@
 ﻿[package]
 name = "rust-launcher"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2021"
 
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
 [dependencies]
-eframe = "0.29"
+tauri = { version = "2", features = [] }
 reqwest = { version = "0.12", features = ["json"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "time", "sync"] }
 futures = "0.3"
@@ -16,6 +19,12 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 anyhow = "1"
 dirs = "5"
 open = "5"
+base64 = "0.22"
+
+[features]
+# Wersja produkcyjna serwuje UI z pliku exe (bez serwera deweloperskiego)
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
 
 [profile.release]
 opt-level = 3

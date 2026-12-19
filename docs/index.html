@@ -152,10 +152,10 @@
         <a class="btn btn-main" href="https://github.com/w33dzior/rust-launcher/releases/latest/download/RustLauncher.exe">Pobierz RustLauncher.exe</a>
         <a class="btn btn-plain" href="https://github.com/w33dzior/rust-launcher">Kod na GitHubie</a>
       </div>
-      <p class="meta">Windows 10 i 11, 64-bit. Plik ma 8 MB. Potrzebujesz kupionej gry Minecraft: Java Edition.</p>
+      <p class="meta">Windows 10 i 11, 64-bit. Plik ma 12 MB. Potrzebujesz kupionej gry Minecraft: Java Edition.</p>
     </div>
 
-    <img class="shot" src="screenshot.png" width="960" height="651" alt="Okno Rust Launchera: wybór wersji gry, ostatnie zdarzenia, pasek postępu i przycisk Graj">
+    <img class="shot" src="screenshot.png" width="1180" height="740" alt="Okno Rust Launchera: ostatnio grana instancja z przyciskiem Graj i karty pozostałych instancji">
   </div>
   <div class="edge"></div>
 </header>
@@ -168,10 +168,10 @@
     <dl class="features">
       <div><dt>Konto Microsoft</dt><dd>Logujesz się na stronie Microsoftu, a launcher nigdy nie widzi twojego hasła. Sesja odświeża się sama.</dd></div>
       <div><dt>Java w zestawie</dt><dd>Pobiera oficjalną Javę od Mojang, dobraną do wersji gry. Niczego nie musisz instalować.</dd></div>
-      <div><dt>Każda wersja</dt><dd>Wydania, snapshoty, a także stare bety i alfy, prosto z serwerów Mojang.</dd></div>
+      <div><dt>Instancje</dt><dd>Każda gra ma własną wersję, mody, światy i ustawienia. Launcher liczy czas gry i liczbę sesji.</dd></div>
       <div><dt>Szybkie pobieranie</dt><dd>16 plików naraz, każdy sprawdzany sumą SHA1. Pobrane pliki zostają na kolejne uruchomienia.</dd></div>
-      <div><dt>Pamięć RAM</dt><dd>Suwakiem ustawiasz od 1 do 16 GB. Log gry widzisz na żywo w oknie launchera.</dd></div>
-      <div><dt>Mały plik</dt><dd>8 MB, napisany w Rust. Bez Electrona i bez przeglądarki schowanej w środku.</dd></div>
+      <div><dt>Fabric jednym kliknięciem</dt><dd>Przy tworzeniu instancji wybierasz Fabric, a launcher sam pobiera loader. Mody wrzucasz do folderu „mods”.</dd></div>
+      <div><dt>Mały plik</dt><dd>12 MB, zaplecze w Rust. Okno rysuje WebView2 wbudowany w Windows, więc bez ciężkiego Electrona.</dd></div>
     </dl>
   </div>
   <div class="edge"></div>
@@ -182,10 +182,10 @@
     <h2>Od pobrania do gry w trzech krokach</h2>
     <ol class="steps">
       <li><h3>Pobierz plik</h3><p>Pobierz RustLauncher.exe i uruchom go. Instalacja nie jest potrzebna.</p></li>
-      <li><h3>Zaloguj się</h3><p>Kliknij „Zaloguj kontem Microsoft”, otwórz pokazaną stronę i wpisz kod z launchera.</p></li>
-      <li><h3>Wybierz wersję</h3><p>Kliknij „Graj”. Za pierwszym razem pobieranie gry trwa kilka minut, potem start zajmuje sekundy.</p></li>
+      <li><h3>Zaloguj się</h3><p>Kliknij „Zaloguj się”, otwórz pokazaną stronę i wpisz kod z launchera.</p></li>
+      <li><h3>Utwórz instancję</h3><p>Wybierz wersję gry i ewentualnie Fabric, potem kliknij „Graj”. Za pierwszym razem pobieranie gry trwa kilka minut, potem start zajmuje sekundy.</p></li>
     </ol>
-    <p class="note">Twoje światy i ustawienia są w <code>%APPDATA%\.rustlauncher\minecraft</code>. Launcher ma przycisk „Otwórz folder gry”.</p>
+    <p class="note">Każda instancja ma folder w <code>%APPDATA%\.rustlauncher\instances</code>. Otworzysz go ikoną folderu w szczegółach instancji.</p>
   </div>
   <div class="edge"></div>
 </section>
@@ -198,7 +198,7 @@
       <details><summary>Czy zadziała bez kupionej gry?</summary><p>Nie. Launcher używa oficjalnego logowania i przed startem sprawdza, czy konto ma grę.</p></details>
       <details><summary>Windows pokazuje ostrzeżenie SmartScreen</summary><p>Plik nie jest podpisany certyfikatem, bo taki certyfikat jest płatny. Kliknij „Więcej informacji”, a potem „Uruchom mimo to”. Cały kod możesz przejrzeć na GitHubie.</p></details>
       <details><summary>Logowanie kończy się błędem 403</summary><p>To znaczy, że Mojang jeszcze nie zatwierdził aplikacji w swoim API. Po zatwierdzeniu logowanie zacznie działać bez aktualizacji launchera.</p></details>
-      <details><summary>Czy będą mody, Fabric albo Forge?</summary><p>Są w planach. Postęp widać na <a href="https://github.com/w33dzior/rust-launcher">GitHubie</a>.</p></details>
+      <details><summary>Czy są mody?</summary><p>Tak, przez Fabric. Przeglądarka modów z Modrinth i Forge są w planach. Postęp widać na <a href="https://github.com/w33dzior/rust-launcher">GitHubie</a>.</p></details>
     </div>
   </div>
   <div class="edge"></div>
