@@ -1,0 +1,220 @@
+﻿<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rust Launcher – lekki launcher do Minecraft: Java Edition</title>
+<meta name="description" content="Szybki, lekki launcher do Minecraft: Java Edition napisany w Rust. Jeden plik .exe, logowanie kontem Microsoft, automatyczna Java.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛏</text></svg>">
+<style>
+  :root {
+    --bg: #0f1210;
+    --panel: #171b18;
+    --panel-2: #1e2320;
+    --line: #2a312c;
+    --text: #e6ebe7;
+    --muted: #9aa59d;
+    --green: #4caf50;
+    --green-dark: #2e7d32;
+    --rust: #d0743c;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  a { color: var(--green); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  /* Pasek */
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(15,18,16,.85);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .wrap { display: flex; align-items: center; gap: 24px; height: 60px; }
+  .logo { font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; display: flex; gap: 8px; align-items: center; }
+  .logo span { color: var(--rust); }
+  nav .links { margin-left: auto; display: flex; gap: 20px; }
+  nav .links a { color: var(--muted); text-decoration: none; font-size: 15px; }
+  nav .links a:hover { color: var(--text); }
+
+  /* Hero */
+  .hero { padding: 88px 0 64px; position: relative; overflow: hidden; }
+  .hero::before {
+    content: ""; position: absolute; inset: 0;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse at 70% 30%, #000 10%, transparent 65%);
+    opacity: .5;
+  }
+  .hero .wrap { position: relative; display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; }
+  .tag { display: inline-block; font-size: 13px; color: var(--rust); border: 1px solid #5a3a26; background: #2a1c14; padding: 4px 12px; border-radius: 999px; margin-bottom: 18px; }
+  h1 { font-size: clamp(36px, 5vw, 56px); line-height: 1.1; margin: 0 0 18px; letter-spacing: -0.02em; }
+  h1 em { font-style: normal; color: var(--green); }
+  .lead { font-size: 19px; color: var(--muted); margin: 0 0 32px; max-width: 520px; }
+  .cta { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 26px; border-radius: 6px; font-weight: 600; font-size: 17px;
+    text-decoration: none; transition: transform .1s, background .2s;
+  }
+  .btn-primary { background: var(--green-dark); color: #fff; box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); }
+  .btn-primary:hover { background: var(--green); transform: translateY(-1px); }
+  .btn-ghost { color: var(--text); border: 1px solid var(--line); }
+  .btn-ghost:hover { border-color: var(--muted); }
+  .small { font-size: 13px; color: var(--muted); margin-top: 14px; }
+
+  /* Makieta okna */
+  .window { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 30px 80px rgba(0,0,0,.5); overflow: hidden; font-size: 13px; }
+  .window .bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+  .window .bar b { font-weight: 600; }
+  .window .bar .acc { margin-left: auto; color: #8bd48e; }
+  .window .body { padding: 16px; }
+  .row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .select { flex: 1; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; display: flex; justify-content: space-between; }
+  .play { background: var(--green-dark); color: #fff; font-weight: 700; font-size: 18px; padding: 10px 28px; border-radius: 4px; letter-spacing: .05em; }
+  .progress { height: 18px; background: var(--bg); border-radius: 4px; overflow: hidden; margin-bottom: 14px; position: relative; }
+  .progress i { position: absolute; inset: 0 38% 0 0; background: linear-gradient(90deg, var(--green-dark), var(--green)); }
+  .progress span { position: relative; font-size: 11px; padding-left: 8px; line-height: 18px; }
+  .log { background: var(--bg); border-radius: 4px; padding: 10px; font-family: Consolas, monospace; font-size: 11.5px; color: var(--muted); height: 120px; overflow: hidden; }
+  .log .ok { color: #8bd48e; }
+
+  /* Sekcje */
+  section { padding: 72px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 32px; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 40px; max-width: 640px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 24px; }
+  .card .ic { font-size: 26px; margin-bottom: 10px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  ol.steps li { counter-increment: s; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px 18px 64px; position: relative; }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 18px; top: 16px;
+    width: 30px; height: 30px; border-radius: 4px; background: var(--green-dark);
+    display: grid; place-items: center; font-weight: 700;
+  }
+  ol.steps b { color: var(--text); }
+  ol.steps p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+  code { background: var(--panel-2); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; font-size: 14px; }
+
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; margin-bottom: 12px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+
+  footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 13px; }
+  footer p { margin: 4px 0; }
+
+  @media (max-width: 860px) {
+    .hero .wrap { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: 1fr; }
+    nav .links { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#">⛏ Rust <span>Launcher</span></a>
+    <div class="links">
+      <a href="#funkcje">Funkcje</a>
+      <a href="#start">Jak zacząć</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/w33dzior/rust-launcher">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <div class="tag">Napisany w Rust · open source</div>
+      <h1>Lekki launcher do <em>Minecraft: Java Edition</em></h1>
+      <p class="lead">Jeden plik .exe, 8 MB, bez instalacji. Loguje kontem Microsoft, sam pobiera grę i właściwą wersję Javy. Klikasz „Graj” i grasz.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/w33dzior/rust-launcher/releases/latest/download/RustLauncher.exe">⬇ Pobierz dla Windows</a>
+        <a class="btn btn-ghost" href="https://github.com/w33dzior/rust-launcher">Kod źródłowy</a>
+      </div>
+      <p class="small">Windows 10/11 · 64-bit · wymaga kupionej gry Minecraft: Java Edition</p>
+    </div>
+
+    <div class="window" aria-hidden="true">
+      <div class="bar"><b>⛏ Rust Launcher</b><span class="acc">● Steve</span></div>
+      <div class="body">
+        <div class="row">
+          <div class="select"><span>1.21.11</span><span>▾</span></div>
+          <div class="play">GRAJ</div>
+        </div>
+        <div class="progress"><i></i><span>Assety (2410/3876)</span></div>
+        <div class="log">
+          Przygotowuję wersję 1.21.11…<br>
+          Java (java-runtime-delta): pobieranie 412 plików…<br>
+          Biblioteki: pobieranie 76 plików…<br>
+          Assety: pobieranie 3876 plików…<br>
+          <span class="ok">Uruchamiam Minecraft 1.21.11 jako Steve…</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="funkcje">
+  <div class="wrap">
+    <h2>Co potrafi</h2>
+    <p class="sub">Robi to, co potrzebne do grania, i nic poza tym.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">🔐</div><h3>Konto Microsoft</h3><p>Oficjalne logowanie przez Microsoft i Xbox Live. Sesja odświeża się sama.</p></div>
+      <div class="card"><div class="ic">☕</div><h3>Java w zestawie</h3><p>Pobiera oficjalną Javę od Mojang, właściwą dla wybranej wersji (8, 17, 21 lub 25). Nic nie instalujesz.</p></div>
+      <div class="card"><div class="ic">📦</div><h3>Każda wersja</h3><p>Wydania, snapshoty, a także stare bety i alfy, prosto z oficjalnych serwerów.</p></div>
+      <div class="card"><div class="ic">⚡</div><h3>Szybkie pobieranie</h3><p>16 plików jednocześnie, każdy sprawdzany sumą SHA1. Pobrane pliki zostają na następny raz.</p></div>
+      <div class="card"><div class="ic">🧠</div><h3>Ustawienie RAM</h3><p>Suwak pamięci od 1 do 16 GB i podgląd logu gry na żywo w oknie launchera.</p></div>
+      <div class="card"><div class="ic">🦀</div><h3>Mały i natywny</h3><p>Napisany w Rust z interfejsem egui. Bez Electrona i bez przeglądarki w środku.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="start">
+  <div class="wrap">
+    <h2>Jak zacząć</h2>
+    <p class="sub">Pobierz plik, uruchom go, zaloguj się. Gra pobierze się przy pierwszym kliknięciu „Graj”.</p>
+    <ol class="steps">
+      <li><b>Pobierz RustLauncher.exe</b><p>Pobierz plik przyciskiem u góry strony i uruchom go. Instalacja nie jest potrzebna.</p></li>
+      <li><b>Zaloguj się kontem Microsoft</b><p>Kliknij „Zaloguj kontem Microsoft”. Otworzy się strona Microsoftu, na której wpisujesz kod pokazany w launcherze.</p></li>
+      <li><b>Wybierz wersję i kliknij „Graj”</b><p>Za pierwszym razem launcher pobierze grę i Javę, co zajmuje kilka minut. Kolejne starty trwają kilka sekund.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2>Pytania</h2>
+    <p class="sub">&nbsp;</p>
+    <details><summary>Czy to darmowe?</summary><p>Launcher jest darmowy i ma otwarty kod. Samą grę Minecraft: Java Edition trzeba mieć kupioną na swoim koncie Microsoft.</p></details>
+    <details><summary>Czy działa bez kupionej gry?</summary><p>Nie. Launcher korzysta z oficjalnego logowania i sprawdza, czy konto ma grę.</p></details>
+    <details><summary>Gdzie są moje światy i ustawienia?</summary><p>W <code>%APPDATA%\.rustlauncher\minecraft</code>. W launcherze jest przycisk „Otwórz folder gry”.</p></details>
+    <details><summary>Windows pokazuje ostrzeżenie SmartScreen</summary><p>Plik nie jest podpisany certyfikatem, bo to kosztuje. Kliknij „Więcej informacji”, a potem „Uruchom mimo to”. Kod źródłowy jest jawny na GitHubie.</p></details>
+    <details><summary>Czy jest Fabric / Forge / mody?</summary><p>Jeszcze nie, ale są w planach.</p></details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>⛏ Rust Launcher · <a href="https://github.com/w33dzior/rust-launcher">GitHub</a></p>
+    <p>NIE JEST OFICJALNYM PRODUKTEM MINECRAFT. NIE JEST ZATWIERDZONY ANI POWIĄZANY Z MOJANG ANI MICROSOFT.</p>
+    <p>Minecraft jest znakiem towarowym Mojang AB.</p>
+  </div>
+</footer>
+
+</body>
+</html>
