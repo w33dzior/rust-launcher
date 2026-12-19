@@ -1,124 +1,163 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rust Launcher – lekki launcher do Minecraft: Java Edition</title>
-<meta name="description" content="Szybki, lekki launcher do Minecraft: Java Edition napisany w Rust. Jeden plik .exe, logowanie kontem Microsoft, automatyczna Java.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛏</text></svg>">
+<title>Rust Launcher: lekki launcher do Minecraft: Java Edition</title>
+<meta name="description" content="Jeden plik .exe, 8 MB. Loguje kontem Microsoft, sam pobiera grę i właściwą Javę. Open source, napisany w Rust.">
+<meta property="og:title" content="Rust Launcher">
+<meta property="og:description" content="Lekki launcher do Minecraft: Java Edition. Jeden plik, 8 MB, open source.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect width='8' height='8' fill='%238a8c88'/><rect x='1' y='1' width='2' height='2' fill='%23b5441b'/><rect x='5' y='2' width='2' height='2' fill='%23d9a07a'/><rect x='2' y='5' width='2' height='2' fill='%23b5441b'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #0f1210;
-    --panel: #171b18;
-    --panel-2: #1e2320;
-    --line: #2a312c;
-    --text: #e6ebe7;
-    --muted: #9aa59d;
-    --green: #4caf50;
-    --green-dark: #2e7d32;
-    --rust: #d0743c;
+    --sky: #8fc1e3;
+    --sky-high: #c9e3f2;
+    --grass: #5e9e3a;
+    --dirt: #6e4a2f;
+    --dirt-text: #f3e6d6;
+    --stone: #8a8c88;
+    --stone-text: #1e1f1d;
+    --deep: #34363b;
+    --deep-text: #e4e2dd;
+    --bedrock: #1a1a1c;
+    --oxide: #b5441b;
+    --oxide-dark: #8c3212;
+    --ore: #d9a07a;
+    --ink: #13202b;
+
+    --pixel: "Pixelify Sans", "Courier New", monospace;
+    --body: "Rubik", "Segoe UI", system-ui, sans-serif;
+    --step: 8px;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.6;
-  }
-  a { color: var(--green); }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  body { margin: 0; font-family: var(--body); font-size: 18px; line-height: 1.6; color: var(--ink); background: var(--bedrock); }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--ore); outline-offset: 3px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+  h1, h2, h3 { font-family: var(--pixel); font-weight: 700; line-height: 1.05; margin: 0; }
+  p { margin: 0; }
 
-  /* Pasek */
-  nav {
-    position: sticky; top: 0; z-index: 10;
-    background: rgba(15,18,16,.85);
-    backdrop-filter: blur(8px);
-    border-bottom: 1px solid var(--line);
+  /* Warstwy ziemi i schodkowa krawędź między nimi */
+  .layer { position: relative; padding: 96px 0 120px; }
+  .edge {
+    position: absolute; left: 0; right: 0; bottom: -1px; height: 24px;
+    background: var(--next);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 24' preserveAspectRatio='none' shape-rendering='crispEdges'%3E%3Cpath d='M0 24V16H16V8H32V16H48V0H64V8H80V16H96V8H112V0H128V16H144V8H160V24Z'/%3E%3C/svg%3E") repeat-x bottom / 160px 24px;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 24' preserveAspectRatio='none' shape-rendering='crispEdges'%3E%3Cpath d='M0 24V16H16V8H32V16H48V0H64V8H80V16H96V8H112V0H128V16H144V8H160V24Z'/%3E%3C/svg%3E") repeat-x bottom / 160px 24px;
   }
-  nav .wrap { display: flex; align-items: center; gap: 24px; height: 60px; }
-  .logo { font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; display: flex; gap: 8px; align-items: center; }
-  .logo span { color: var(--rust); }
-  nav .links { margin-left: auto; display: flex; gap: 20px; }
-  nav .links a { color: var(--muted); text-decoration: none; font-size: 15px; }
-  nav .links a:hover { color: var(--text); }
 
-  /* Hero */
-  .hero { padding: 88px 0 64px; position: relative; overflow: hidden; }
-  .hero::before {
-    content: ""; position: absolute; inset: 0;
-    background-image:
-      linear-gradient(var(--line) 1px, transparent 1px),
-      linear-gradient(90deg, var(--line) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: radial-gradient(ellipse at 70% 30%, #000 10%, transparent 65%);
-    opacity: .5;
-  }
-  .hero .wrap { position: relative; display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; }
-  .tag { display: inline-block; font-size: 13px; color: var(--rust); border: 1px solid #5a3a26; background: #2a1c14; padding: 4px 12px; border-radius: 999px; margin-bottom: 18px; }
-  h1 { font-size: clamp(36px, 5vw, 56px); line-height: 1.1; margin: 0 0 18px; letter-spacing: -0.02em; }
-  h1 em { font-style: normal; color: var(--green); }
-  .lead { font-size: 19px; color: var(--muted); margin: 0 0 32px; max-width: 520px; }
-  .cta { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  /* Pasek nawigacji */
+  nav { position: absolute; top: 0; left: 0; right: 0; z-index: 5; }
+  nav .wrap { display: flex; align-items: center; height: 72px; gap: 28px; }
+  .brand { font-family: var(--pixel); font-weight: 700; font-size: 22px; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+  .brand i { width: 20px; height: 20px; background: var(--stone); box-shadow: inset 5px 5px 0 -1px var(--oxide), inset -6px -6px 0 -2px var(--ore); }
+  nav .links { margin-left: auto; display: flex; gap: 24px; }
+  nav .links a { text-decoration: none; font-weight: 500; font-size: 16px; }
+  nav .links a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+  /* Niebo: hero */
+  .sky { background: linear-gradient(var(--sky-high), var(--sky) 70%); padding-top: 152px; --next: var(--grass); }
+  .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
+  .hero h1 { font-size: clamp(44px, 6.4vw, 84px); letter-spacing: -0.01em; max-width: 12ch; }
+  .lead { font-size: 20px; margin: 28px 0 36px; max-width: 30em; }
+  .cta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
   .btn {
-    display: inline-flex; align-items: center; gap: 10px;
-    padding: 14px 26px; border-radius: 6px; font-weight: 600; font-size: 17px;
-    text-decoration: none; transition: transform .1s, background .2s;
+    font-family: var(--pixel); font-weight: 700; font-size: 20px;
+    text-decoration: none; padding: 16px 26px; display: inline-block;
+    border: 0; cursor: pointer;
   }
-  .btn-primary { background: var(--green-dark); color: #fff; box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); }
-  .btn-primary:hover { background: var(--green); transform: translateY(-1px); }
-  .btn-ghost { color: var(--text); border: 1px solid var(--line); }
-  .btn-ghost:hover { border-color: var(--muted); }
-  .small { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .btn-main { background: var(--oxide); color: #fff; box-shadow: inset 0 calc(-1 * var(--step)) 0 var(--oxide-dark); padding-bottom: 22px; }
+  .btn-main:hover { background: #c44f22; }
+  .btn-main:active { box-shadow: inset 0 -2px 0 var(--oxide-dark); transform: translateY(6px); padding-bottom: 16px; margin-bottom: 0; }
+  .btn-plain { color: var(--ink); text-decoration: underline; text-underline-offset: 5px; padding-left: 8px; }
+  .meta { font-size: 15px; margin-top: 18px; opacity: .8; }
 
-  /* Makieta okna */
-  .window { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 30px 80px rgba(0,0,0,.5); overflow: hidden; font-size: 13px; }
-  .window .bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
-  .window .bar b { font-weight: 600; }
-  .window .bar .acc { margin-left: auto; color: #8bd48e; }
-  .window .body { padding: 16px; }
-  .row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-  .select { flex: 1; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; display: flex; justify-content: space-between; }
-  .play { background: var(--green-dark); color: #fff; font-weight: 700; font-size: 18px; padding: 10px 28px; border-radius: 4px; letter-spacing: .05em; }
-  .progress { height: 18px; background: var(--bg); border-radius: 4px; overflow: hidden; margin-bottom: 14px; position: relative; }
-  .progress i { position: absolute; inset: 0 38% 0 0; background: linear-gradient(90deg, var(--green-dark), var(--green)); }
-  .progress span { position: relative; font-size: 11px; padding-left: 8px; line-height: 18px; }
-  .log { background: var(--bg); border-radius: 4px; padding: 10px; font-family: Consolas, monospace; font-size: 11.5px; color: var(--muted); height: 120px; overflow: hidden; }
-  .log .ok { color: #8bd48e; }
-
-  /* Sekcje */
-  section { padding: 72px 0; border-top: 1px solid var(--line); }
-  h2 { font-size: 32px; margin: 0 0 12px; letter-spacing: -0.01em; }
-  .sub { color: var(--muted); margin: 0 0 40px; max-width: 640px; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 24px; }
-  .card .ic { font-size: 26px; margin-bottom: 10px; }
-  .card h3 { margin: 0 0 6px; font-size: 18px; }
-  .card p { margin: 0; color: var(--muted); font-size: 15px; }
-
-  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
-  ol.steps li { counter-increment: s; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px 18px 64px; position: relative; }
-  ol.steps li::before {
-    content: counter(s); position: absolute; left: 18px; top: 16px;
-    width: 30px; height: 30px; border-radius: 4px; background: var(--green-dark);
-    display: grid; place-items: center; font-weight: 700;
+  /* Makieta okna launchera (wiernie wg egui) */
+  .window {
+    background: #1b1b1b; color: #cfcfcf; font-family: "Segoe UI", system-ui, sans-serif; font-size: 13px;
+    box-shadow: 0 0 0 4px var(--ink), 12px 12px 0 4px rgba(19,32,43,.25);
   }
-  ol.steps b { color: var(--text); }
-  ol.steps p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
-  code { background: var(--panel-2); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; font-size: 14px; }
+  .w-title { display: flex; justify-content: space-between; padding: 8px 12px; background: #262626; font-size: 12px; }
+  .w-title span:last-child { letter-spacing: 8px; color: #888; }
+  .w-top { display: flex; align-items: center; padding: 10px 12px; border-bottom: 1px solid #333; }
+  .w-top b { font-size: 16px; color: #e8e8e8; font-weight: 600; }
+  .w-top .acc { margin-left: auto; color: #90ee90; font-weight: 600; }
+  .w-body { padding: 12px; }
+  .w-row { display: flex; gap: 10px; align-items: center; }
+  .w-select { flex: 1; background: #2a2a2a; padding: 6px 8px; display: flex; justify-content: space-between; }
+  .w-play { background: #2e7d32; color: #fff; font-size: 19px; font-weight: 700; padding: 9px 30px; min-width: 150px; text-align: center; }
+  .w-bar { height: 18px; background: #2a2a2a; margin: 12px 0; position: relative; overflow: hidden; }
+  .w-bar i { position: absolute; inset: 0; background: #3d6fb5; transform-origin: left; transform: scaleX(1); }
+  .w-bar span { position: relative; font-size: 11px; padding-left: 8px; line-height: 18px; color: #fff; }
+  .w-log { background: #141414; font-family: Consolas, "Courier New", monospace; font-size: 11.5px; padding: 10px; height: 132px; color: #a9a9a9; }
+  .w-log div:last-child { color: #90ee90; }
 
-  details { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; margin-bottom: 12px; }
-  summary { cursor: pointer; font-weight: 600; }
-  details p { color: var(--muted); margin: 10px 0 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .w-bar i { animation: fill 4.2s steps(28, end) .6s both; }
+    .w-log div { animation: appear .01s both; }
+    .w-log div:nth-child(1) { animation-delay: .3s; }
+    .w-log div:nth-child(2) { animation-delay: 1.2s; }
+    .w-log div:nth-child(3) { animation-delay: 2.2s; }
+    .w-log div:nth-child(4) { animation-delay: 3.2s; }
+    .w-log div:nth-child(5) { animation-delay: 5s; }
+    .w-play .ready { animation: appear .01s 5s both; }
+    @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @keyframes appear { from { visibility: hidden; } to { visibility: visible; } }
+  }
+  .w-play { position: relative; }
+  .w-play .ready { position: absolute; inset: 0; display: grid; place-items: center; background: #2e7d32; }
 
-  footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 13px; }
-  footer p { margin: 4px 0; }
+  /* Trawa: cienki pas */
+  .grass { background: var(--grass); height: 40px; position: relative; --next: var(--dirt); }
 
-  @media (max-width: 860px) {
-    .hero .wrap { grid-template-columns: 1fr; }
-    .grid { grid-template-columns: 1fr; }
+  /* Ziemia: funkcje */
+  .dirt { background: var(--dirt); color: var(--dirt-text); --next: var(--stone); }
+  .dirt h2, .stone h2, .deep h2 { font-size: clamp(34px, 4.4vw, 52px); margin-bottom: 56px; max-width: 16ch; }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px 56px; margin: 0; }
+  .features dt { font-family: var(--pixel); font-weight: 700; font-size: 24px; color: #fff; margin-bottom: 10px; }
+  .features dt::before { content: ""; display: inline-block; width: 12px; height: 12px; background: var(--ore); margin-right: 12px; vertical-align: 2px; }
+  .features dd { margin: 0; font-size: 17px; max-width: 30ch; }
+
+  /* Kamień: kroki */
+  .stone { background: var(--stone); color: var(--stone-text); --next: var(--deep); }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; counter-reset: s; }
+  .steps li { counter-increment: s; }
+  .steps li::before { content: counter(s); display: block; font-family: var(--pixel); font-weight: 700; font-size: 88px; line-height: 1; color: var(--oxide-dark); margin-bottom: 14px; }
+  .steps h3 { font-size: 26px; margin-bottom: 10px; }
+  .steps p { font-size: 17px; max-width: 30ch; }
+  .note { margin-top: 56px; background: #9a9c98; padding: 20px 24px; font-size: 16px; max-width: 46em; box-shadow: inset 6px 0 0 var(--oxide-dark); }
+  .note code { font-family: Consolas, monospace; background: #b0b2ad; padding: 1px 6px; }
+
+  /* Łupek: pytania */
+  .deep { background: var(--deep); color: var(--deep-text); --next: var(--bedrock); }
+  .faq { max-width: 780px; }
+  .faq details { border-top: 2px solid #4a4c52; }
+  .faq details:last-child { border-bottom: 2px solid #4a4c52; }
+  .faq summary { list-style: none; cursor: pointer; padding: 22px 0; font-family: var(--pixel); font-weight: 500; font-size: 22px; display: flex; justify-content: space-between; gap: 24px; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; color: var(--ore); font-weight: 700; transition: transform .2s; }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq details p { padding: 0 0 24px; font-size: 17px; max-width: 60ch; color: #c9c7c2; }
+  .faq code { font-family: Consolas, monospace; background: #26282c; padding: 1px 6px; }
+
+  /* Skała macierzysta: stopka */
+  footer { background: var(--bedrock); color: #8e8e92; padding: 56px 0 64px; font-size: 15px; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; }
+  footer .brand { color: #d8d8da; font-size: 20px; }
+  footer a { color: #d8d8da; }
+  footer p + p { margin-top: 6px; }
+
+  @media (max-width: 900px) {
+    .hero, .features, .steps { grid-template-columns: 1fr; }
+    .hero { gap: 48px; }
     nav .links { display: none; }
+    .layer { padding: 72px 0 96px; }
+    .sky { padding-top: 120px; }
+    .features { gap: 36px; }
   }
 </style>
 </head>
@@ -126,93 +165,105 @@
 
 <nav>
   <div class="wrap">
-    <a class="logo" href="#">⛏ Rust <span>Launcher</span></a>
+    <a class="brand" href="#"><i aria-hidden="true"></i>Rust Launcher</a>
     <div class="links">
-      <a href="#funkcje">Funkcje</a>
+      <a href="#funkcje">Co robi</a>
       <a href="#start">Jak zacząć</a>
-      <a href="#faq">FAQ</a>
+      <a href="#pytania">Pytania</a>
       <a href="https://github.com/w33dzior/rust-launcher">GitHub</a>
     </div>
   </div>
 </nav>
 
-<header class="hero">
-  <div class="wrap">
+<header class="layer sky">
+  <div class="wrap hero">
     <div>
-      <div class="tag">Napisany w Rust · open source</div>
-      <h1>Lekki launcher do <em>Minecraft: Java Edition</em></h1>
-      <p class="lead">Jeden plik .exe, 8 MB, bez instalacji. Loguje kontem Microsoft, sam pobiera grę i właściwą wersję Javy. Klikasz „Graj” i grasz.</p>
+      <h1>Klikasz „Graj”. Resztę robi launcher.</h1>
+      <p class="lead">Lekki launcher do Minecraft: Java Edition. Logujesz się kontem Microsoft, a on sam pobiera grę i właściwą wersję Javy. Jeden plik, bez instalacji.</p>
       <div class="cta">
-        <a class="btn btn-primary" href="https://github.com/w33dzior/rust-launcher/releases/latest/download/RustLauncher.exe">⬇ Pobierz dla Windows</a>
-        <a class="btn btn-ghost" href="https://github.com/w33dzior/rust-launcher">Kod źródłowy</a>
+        <a class="btn btn-main" href="https://github.com/w33dzior/rust-launcher/releases/latest/download/RustLauncher.exe">Pobierz RustLauncher.exe</a>
+        <a class="btn btn-plain" href="https://github.com/w33dzior/rust-launcher">Kod na GitHubie</a>
       </div>
-      <p class="small">Windows 10/11 · 64-bit · wymaga kupionej gry Minecraft: Java Edition</p>
+      <p class="meta">Windows 10 i 11, 64-bit. Plik ma 8 MB. Potrzebujesz kupionej gry Minecraft: Java Edition.</p>
     </div>
 
     <div class="window" aria-hidden="true">
-      <div class="bar"><b>⛏ Rust Launcher</b><span class="acc">● Steve</span></div>
-      <div class="body">
-        <div class="row">
-          <div class="select"><span>1.21.11</span><span>▾</span></div>
-          <div class="play">GRAJ</div>
+      <div class="w-title"><span>Rust Launcher</span><span>– ▢ ✕</span></div>
+      <div class="w-top"><b>Rust Launcher</b><span class="acc">Steve</span></div>
+      <div class="w-body">
+        <div class="w-row">
+          <div class="w-select"><span>1.21.11</span><span>▾</span></div>
+          <div class="w-play"><span class="busy">CZEKAJ…</span><span class="ready">GRAJ</span></div>
         </div>
-        <div class="progress"><i></i><span>Assety (2410/3876)</span></div>
-        <div class="log">
-          Przygotowuję wersję 1.21.11…<br>
-          Java (java-runtime-delta): pobieranie 412 plików…<br>
-          Biblioteki: pobieranie 76 plików…<br>
-          Assety: pobieranie 3876 plików…<br>
-          <span class="ok">Uruchamiam Minecraft 1.21.11 jako Steve…</span>
+        <div class="w-bar"><i></i><span>Assety (3876/3876)</span></div>
+        <div class="w-log">
+          <div>Przygotowuję wersję 1.21.11…</div>
+          <div>Java (java-runtime-delta): pobieranie 412 plików…</div>
+          <div>Biblioteki: pobieranie 76 plików…</div>
+          <div>Assety: pobieranie 3876 plików…</div>
+          <div>Uruchamiam Minecraft 1.21.11 jako Steve…</div>
         </div>
       </div>
     </div>
   </div>
+  <div class="edge"></div>
 </header>
 
-<section id="funkcje">
+<div class="grass"><div class="edge"></div></div>
+
+<section class="layer dirt" id="funkcje">
   <div class="wrap">
-    <h2>Co potrafi</h2>
-    <p class="sub">Robi to, co potrzebne do grania, i nic poza tym.</p>
-    <div class="grid">
-      <div class="card"><div class="ic">🔐</div><h3>Konto Microsoft</h3><p>Oficjalne logowanie przez Microsoft i Xbox Live. Sesja odświeża się sama.</p></div>
-      <div class="card"><div class="ic">☕</div><h3>Java w zestawie</h3><p>Pobiera oficjalną Javę od Mojang, właściwą dla wybranej wersji (8, 17, 21 lub 25). Nic nie instalujesz.</p></div>
-      <div class="card"><div class="ic">📦</div><h3>Każda wersja</h3><p>Wydania, snapshoty, a także stare bety i alfy, prosto z oficjalnych serwerów.</p></div>
-      <div class="card"><div class="ic">⚡</div><h3>Szybkie pobieranie</h3><p>16 plików jednocześnie, każdy sprawdzany sumą SHA1. Pobrane pliki zostają na następny raz.</p></div>
-      <div class="card"><div class="ic">🧠</div><h3>Ustawienie RAM</h3><p>Suwak pamięci od 1 do 16 GB i podgląd logu gry na żywo w oknie launchera.</p></div>
-      <div class="card"><div class="ic">🦀</div><h3>Mały i natywny</h3><p>Napisany w Rust z interfejsem egui. Bez Electrona i bez przeglądarki w środku.</p></div>
-    </div>
+    <h2>Robi to, co trzeba do grania</h2>
+    <dl class="features">
+      <div><dt>Konto Microsoft</dt><dd>Logujesz się na stronie Microsoftu, a launcher nigdy nie widzi twojego hasła. Sesja odświeża się sama.</dd></div>
+      <div><dt>Java w zestawie</dt><dd>Pobiera oficjalną Javę od Mojang, dobraną do wersji gry. Niczego nie musisz instalować.</dd></div>
+      <div><dt>Każda wersja</dt><dd>Wydania, snapshoty, a także stare bety i alfy, prosto z serwerów Mojang.</dd></div>
+      <div><dt>Szybkie pobieranie</dt><dd>16 plików naraz, każdy sprawdzany sumą SHA1. Pobrane pliki zostają na kolejne uruchomienia.</dd></div>
+      <div><dt>Pamięć RAM</dt><dd>Suwakiem ustawiasz od 1 do 16 GB. Log gry widzisz na żywo w oknie launchera.</dd></div>
+      <div><dt>Mały plik</dt><dd>8 MB, napisany w Rust. Bez Electrona i bez przeglądarki schowanej w środku.</dd></div>
+    </dl>
   </div>
+  <div class="edge"></div>
 </section>
 
-<section id="start">
+<section class="layer stone" id="start">
   <div class="wrap">
-    <h2>Jak zacząć</h2>
-    <p class="sub">Pobierz plik, uruchom go, zaloguj się. Gra pobierze się przy pierwszym kliknięciu „Graj”.</p>
+    <h2>Od pobrania do gry w trzech krokach</h2>
     <ol class="steps">
-      <li><b>Pobierz RustLauncher.exe</b><p>Pobierz plik przyciskiem u góry strony i uruchom go. Instalacja nie jest potrzebna.</p></li>
-      <li><b>Zaloguj się kontem Microsoft</b><p>Kliknij „Zaloguj kontem Microsoft”. Otworzy się strona Microsoftu, na której wpisujesz kod pokazany w launcherze.</p></li>
-      <li><b>Wybierz wersję i kliknij „Graj”</b><p>Za pierwszym razem launcher pobierze grę i Javę, co zajmuje kilka minut. Kolejne starty trwają kilka sekund.</p></li>
+      <li><h3>Pobierz plik</h3><p>Pobierz RustLauncher.exe i uruchom go. Instalacja nie jest potrzebna.</p></li>
+      <li><h3>Zaloguj się</h3><p>Kliknij „Zaloguj kontem Microsoft”, otwórz pokazaną stronę i wpisz kod z launchera.</p></li>
+      <li><h3>Wybierz wersję</h3><p>Kliknij „Graj”. Za pierwszym razem pobieranie gry trwa kilka minut, potem start zajmuje sekundy.</p></li>
     </ol>
+    <p class="note">Twoje światy i ustawienia są w <code>%APPDATA%\.rustlauncher\minecraft</code>. Launcher ma przycisk „Otwórz folder gry”.</p>
   </div>
+  <div class="edge"></div>
 </section>
 
-<section id="faq">
+<section class="layer deep" id="pytania">
   <div class="wrap">
     <h2>Pytania</h2>
-    <p class="sub">&nbsp;</p>
-    <details><summary>Czy to darmowe?</summary><p>Launcher jest darmowy i ma otwarty kod. Samą grę Minecraft: Java Edition trzeba mieć kupioną na swoim koncie Microsoft.</p></details>
-    <details><summary>Czy działa bez kupionej gry?</summary><p>Nie. Launcher korzysta z oficjalnego logowania i sprawdza, czy konto ma grę.</p></details>
-    <details><summary>Gdzie są moje światy i ustawienia?</summary><p>W <code>%APPDATA%\.rustlauncher\minecraft</code>. W launcherze jest przycisk „Otwórz folder gry”.</p></details>
-    <details><summary>Windows pokazuje ostrzeżenie SmartScreen</summary><p>Plik nie jest podpisany certyfikatem, bo to kosztuje. Kliknij „Więcej informacji”, a potem „Uruchom mimo to”. Kod źródłowy jest jawny na GitHubie.</p></details>
-    <details><summary>Czy jest Fabric / Forge / mody?</summary><p>Jeszcze nie, ale są w planach.</p></details>
+    <div class="faq">
+      <details><summary>Czy to kosztuje?</summary><p>Launcher jest darmowy i ma otwarty kod. Grę Minecraft: Java Edition trzeba mieć kupioną na swoim koncie Microsoft.</p></details>
+      <details><summary>Czy zadziała bez kupionej gry?</summary><p>Nie. Launcher używa oficjalnego logowania i przed startem sprawdza, czy konto ma grę.</p></details>
+      <details><summary>Windows pokazuje ostrzeżenie SmartScreen</summary><p>Plik nie jest podpisany certyfikatem, bo taki certyfikat jest płatny. Kliknij „Więcej informacji”, a potem „Uruchom mimo to”. Cały kod możesz przejrzeć na GitHubie.</p></details>
+      <details><summary>Logowanie kończy się błędem 403</summary><p>To znaczy, że Mojang jeszcze nie zatwierdził aplikacji w swoim API. Po zatwierdzeniu logowanie zacznie działać bez aktualizacji launchera.</p></details>
+      <details><summary>Czy będą mody, Fabric albo Forge?</summary><p>Są w planach. Postęp widać na <a href="https://github.com/w33dzior/rust-launcher">GitHubie</a>.</p></details>
+    </div>
   </div>
+  <div class="edge"></div>
 </section>
 
 <footer>
   <div class="wrap">
-    <p>⛏ Rust Launcher · <a href="https://github.com/w33dzior/rust-launcher">GitHub</a></p>
-    <p>NIE JEST OFICJALNYM PRODUKTEM MINECRAFT. NIE JEST ZATWIERDZONY ANI POWIĄZANY Z MOJANG ANI MICROSOFT.</p>
-    <p>Minecraft jest znakiem towarowym Mojang AB.</p>
+    <div>
+      <a class="brand" href="#"><i aria-hidden="true"></i>Rust Launcher</a>
+      <p style="margin-top:12px"><a href="https://github.com/w33dzior/rust-launcher">Kod źródłowy</a> i <a href="https://github.com/w33dzior/rust-launcher/releases">wszystkie wydania</a> na GitHubie.</p>
+    </div>
+    <div>
+      <p>Nie jest oficjalnym produktem Minecraft.</p>
+      <p>Nie jest zatwierdzony przez Mojang ani Microsoft ani z nimi powiązany.</p>
+      <p>Minecraft jest znakiem towarowym Mojang AB.</p>
+    </div>
   </div>
 </footer>
 
