@@ -169,10 +169,11 @@
       <div><dt>Konto Microsoft</dt><dd>Logujesz się na stronie Microsoftu, a launcher nigdy nie widzi twojego hasła. Sesja odświeża się sama.</dd></div>
       <div><dt>Java w zestawie</dt><dd>Pobiera oficjalną Javę od Mojang, dobraną do wersji gry. Niczego nie musisz instalować.</dd></div>
       <div><dt>Instancje</dt><dd>Każda gra ma własną wersję, mody, światy i ustawienia. Launcher liczy czas gry i liczbę sesji.</dd></div>
-      <div><dt>Szybkie pobieranie</dt><dd>16 plików naraz, każdy sprawdzany sumą SHA1. Pobrane pliki zostają na kolejne uruchomienia.</dd></div>
+      <div><dt>Mody z Modrinth</dt><dd>Szukasz modów w launcherze i instalujesz je jednym kliknięciem. Wymagane biblioteki, np. Fabric API, dochodzą same.</dd></div>
       <div><dt>Fabric jednym kliknięciem</dt><dd>Przy tworzeniu instancji wybierasz Fabric, a launcher sam pobiera loader. Mody wrzucasz do folderu „mods”.</dd></div>
       <div><dt>Mały plik</dt><dd>12 MB, zaplecze w Rust. Okno rysuje WebView2 wbudowany w Windows, więc bez ciężkiego Electrona.</dd></div>
     </dl>
+    <img class="shot" style="margin-top:40px" src="mods.png" width="1180" height="740" loading="lazy" alt="Przeglądarka modów w Rust Launcherze: kategorie po lewej, wyszukiwarka i lista modów z przyciskiem Zainstaluj">
   </div>
   <div class="edge"></div>
 </section>
@@ -198,7 +199,7 @@
       <details><summary>Czy zadziała bez kupionej gry?</summary><p>Nie. Launcher używa oficjalnego logowania i przed startem sprawdza, czy konto ma grę.</p></details>
       <details><summary>Windows pokazuje ostrzeżenie SmartScreen</summary><p>Plik nie jest podpisany certyfikatem, bo taki certyfikat jest płatny. Kliknij „Więcej informacji”, a potem „Uruchom mimo to”. Cały kod możesz przejrzeć na GitHubie.</p></details>
       <details><summary>Logowanie kończy się błędem 403</summary><p>To znaczy, że Mojang jeszcze nie zatwierdził aplikacji w swoim API. Po zatwierdzeniu logowanie zacznie działać bez aktualizacji launchera.</p></details>
-      <details><summary>Czy są mody?</summary><p>Tak, przez Fabric. Przeglądarka modów z Modrinth i Forge są w planach. Postęp widać na <a href="https://github.com/w33dzior/rust-launcher">GitHubie</a>.</p></details>
+      <details><summary>Czy są mody?</summary><p>Tak. Utwórz instancję z Fabric i otwórz zakładkę „Mody”: launcher pokazuje mody z Modrinth zgodne z wersją gry. W szczegółach instancji mody włączasz, wyłączasz i usuwasz. Forge jest w planach. Postęp widać na <a href="https://github.com/w33dzior/rust-launcher">GitHubie</a>.</p></details>
     </div>
   </div>
   <div class="edge"></div>

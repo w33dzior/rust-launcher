@@ -9,7 +9,9 @@ Launcher do Minecraft: Java Edition. Zaplecze w Rust, interfejs w Tauri (HTML/CS
 
 ## Co umie
 - **instancje**: osobne gry z własną wersją, modami, światami i ustawieniami RAM
-- **Fabric**: instalacja loadera modów jednym kliknięciem (mody wrzucasz do `mods` instancji)
+- **Fabric**: instalacja loadera modów jednym kliknięciem
+- **Mody z Modrinth**: wyszukiwanie, kategorie, sortowanie i instalacja jednym kliknięciem razem z wymaganymi
+  zależnościami (np. Fabric API); w instancji mody włączasz, wyłączasz i usuwasz (do `mods-usuniete`)
 - czas gry i liczba sesji dla każdej instancji
 - tło karty z twojego najnowszego zrzutu ekranu z gry (F2), a bez zrzutów – pikselowy krajobraz
 - logowanie kontem Microsoft (device code), automatyczne odświeżanie sesji

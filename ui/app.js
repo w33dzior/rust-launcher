@@ -15,7 +15,30 @@ const S = {
   covers: new Map(),
   log: [],
   progress: null,
+  // Przeglądarka modów
+  mods: { target: null, query: '', category: '', sort: 'relevance', offset: 0, res: null, loading: false, error: '', installing: new Set() },
+  // Mody zainstalowane w otwartej instancji
+  instMods: null,
 };
+
+const CATEGORIES = [
+  ['', 'Wszystkie'],
+  ['optimization', 'Optymalizacja'],
+  ['utility', 'Narzędzia'],
+  ['decoration', 'Dekoracje'],
+  ['adventure', 'Przygoda'],
+  ['technology', 'Technologia'],
+  ['magic', 'Magia'],
+  ['worldgen', 'Generowanie świata'],
+  ['mobs', 'Moby'],
+  ['storage', 'Przechowywanie'],
+  ['equipment', 'Ekwipunek'],
+  ['food', 'Jedzenie'],
+  ['transportation', 'Transport'],
+  ['game-mechanics', 'Mechanika gry'],
+  ['library', 'Biblioteki'],
+];
+const SORTS = [['relevance', 'Trafność'], ['downloads', 'Pobrania'], ['follows', 'Obserwujący'], ['updated', 'Ostatnio zaktualizowane'], ['newest', 'Najnowsze']];
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -182,7 +205,9 @@ function viewInstance() {
   const desc = inst.loader === 'fabric'
     ? `Minecraft ${inst.mc_version} z Fabric Loader ${inst.loader_version ?? ''}. Mody wrzucasz do folderu „mods” tej instancji.`
     : `Minecraft ${inst.mc_version} bez modów.`;
-  const tabs = [['overview', 'Przegląd'], ['logs', 'Logi'], ['settings', 'Ustawienia']]
+  const tabList = [['overview', 'Przegląd'], ...(inst.loader === 'fabric' ? [['mods', 'Mody']] : []), ['logs', 'Logi'], ['settings', 'Ustawienia']];
+  if (!tabList.some(([k]) => k === S.tab)) S.tab = 'overview';
+  const tabs = tabList
     .map(([k, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-action="tab" data-tab="${k}">${l}</button>`)
     .join('');
   let body = '';
@@ -198,6 +223,13 @@ function viewInstance() {
         <div class="stat"><div class="k">Ostatnio grano</div><div class="v">${fmtAgo(inst.last_played)}</div></div>
         <div class="stat"><div class="k">Utworzono</div><div class="v" style="font-size:18px">${fmtDate(inst.created)}</div></div>
       </div>
+    </div>`;
+  } else if (S.tab === 'mods') {
+    body = `<div class="box tab-body">
+      <div class="row" style="margin-bottom:14px"><div style="flex:1"><h3>Mody</h3><p class="hint" style="margin:0">Wyłączony mod zostaje w folderze, ale gra go nie wczytuje. Usunięte trafiają do „mods-usuniete”.</p></div>
+      <button class="btn" data-action="folder-mods" data-id="${esc(inst.id)}">Otwórz folder</button>
+      <button class="btn primary" data-action="browse-mods" data-id="${esc(inst.id)}">Dodaj mody</button></div>
+      <div class="mod-list" id="inst-mods">${instModsHtml()}</div>
     </div>`;
   } else if (S.tab === 'logs') {
     body = `<div class="box tab-body">
@@ -235,6 +267,182 @@ function viewInstance() {
     <div class="tabs">${tabs}</div>
     ${body}
   </section>`;
+}
+
+// ---------- Mody ----------
+const fabricInstances = () => S.instances.filter((i) => i.loader === 'fabric');
+const fmtCount = (n) =>
+  n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} mln` : n >= 1e3 ? `${Math.round(n / 1e3)} tys.` : String(n);
+
+function modsTarget() {
+  const list = fabricInstances();
+  let t = list.find((i) => i.id === S.mods.target);
+  if (!t) {
+    const sel = selectedInstance();
+    t = sel && sel.loader === 'fabric' ? sel : list[0];
+    S.mods.target = t?.id ?? null;
+  }
+  return t ?? null;
+}
+
+function viewMods() {
+  const target = modsTarget();
+  if (target) setBackground(cover(target));
+  if (!target) {
+    return `<section class="page">
+      <h1>Mody</h1>
+      <p class="lead">Mody instalujesz do instancji z Fabric. Nie masz jeszcze takiej instancji.</p>
+      <div class="box empty-mods">
+        <h3>Utwórz instancję z Fabric</h3>
+        <p class="hint">W oknie nowej instancji wybierz wersję gry i zaznacz „Fabric”. Potem wróć tutaj i wybierz mody.</p>
+        <button class="btn primary" data-action="new">Nowa instancja</button>
+      </div>
+    </section>`;
+  }
+  const m = S.mods;
+  const options = fabricInstances()
+    .map((i) => `<option value="${esc(i.id)}" ${i.id === target.id ? 'selected' : ''}>${esc(i.name)} (${esc(i.mc_version)})</option>`)
+    .join('');
+  const cats = CATEGORIES.map(
+    ([k, l]) => `<button class="${m.category === k ? 'on' : ''}" data-action="mod-cat" data-cat="${k}">${l}</button>`,
+  ).join('');
+  const sorts = SORTS.map(([k, l]) => `<option value="${k}" ${m.sort === k ? 'selected' : ''}>${l}</option>`).join('');
+  return `<section class="page">
+    <h1>Mody</h1>
+    <p class="lead">Mody z Modrinth zgodne z wybraną instancją. Wymagane biblioteki, np. Fabric API, launcher doinstaluje sam.</p>
+    <div class="mods-bar">
+      <label class="target">Instaluj do <select class="select" id="m-target">${options}</select></label>
+      <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="input" id="m-query" placeholder="Szukaj modów, np. Sodium" value="${esc(m.query)}" autocomplete="off"></div>
+      <select class="select sort" id="m-sort" aria-label="Sortowanie">${sorts}</select>
+    </div>
+    <div class="mods-layout">
+      <nav class="cats" aria-label="Kategorie">${cats}</nav>
+      <div class="mod-results" id="mod-results">${modResultsHtml()}</div>
+    </div>
+  </section>`;
+}
+
+function modResultsHtml() {
+  const m = S.mods;
+  if (m.error) return `<p class="empty-note">Nie udało się pobrać listy z Modrinth: ${esc(m.error)}</p>`;
+  if (!m.res) return `<p class="empty-note">Ładowanie modów…</p>`;
+  const hits = m.res.hits ?? [];
+  if (!hits.length) return `<p class="empty-note">Brak modów dla tej wersji gry. Zmień wyszukiwanie albo kategorię.</p>`;
+  const installed = new Set(m.res.installed ?? []);
+  const cards = hits
+    .map((h) => {
+      const isIn = installed.has(h.project_id);
+      const busy = m.installing.has(h.project_id);
+      const btn = isIn
+        ? `<button class="btn small done" disabled>Zainstalowany</button>`
+        : busy
+          ? `<button class="btn small" disabled>Instaluję…</button>`
+          : `<button class="btn small primary" data-action="mod-install" data-pid="${esc(h.project_id)}" data-title="${esc(h.title)}">Zainstaluj</button>`;
+      const icon = h.icon_url
+        ? `<img class="mod-icon" src="${esc(h.icon_url)}" alt="" loading="lazy">`
+        : `<div class="mod-icon blank">${esc((h.title || '?')[0])}</div>`;
+      return `<article class="mod">
+        ${icon}
+        <div class="mod-body">
+          <h3>${esc(h.title)}</h3>
+          <p class="by">${esc(h.author)} · ${fmtCount(h.downloads)} pobrań</p>
+          <p class="desc">${esc(h.description)}</p>
+        </div>
+        <div class="mod-side">${btn}<button class="link" data-action="open-url" data-url="https://modrinth.com/mod/${esc(h.slug)}">Strona moda</button></div>
+      </article>`;
+    })
+    .join('');
+  const total = m.res.total_hits ?? 0;
+  const page = Math.floor(m.offset / 24) + 1;
+  const pages = Math.max(1, Math.ceil(total / 24));
+  return `${cards}
+    <div class="pager">
+      <button class="btn small" data-action="mod-page" data-dir="-1" ${page <= 1 ? 'disabled' : ''}>Poprzednia</button>
+      <span>Strona ${page} z ${pages}</span>
+      <button class="btn small" data-action="mod-page" data-dir="1" ${page >= pages ? 'disabled' : ''}>Następna</button>
+    </div>`;
+}
+
+let searchSeq = 0;
+async function runModSearch() {
+  const m = S.mods;
+  const target = modsTarget();
+  if (!target) return;
+  const seq = ++searchSeq;
+  m.error = '';
+  m.res = null;
+  const box = $('#mod-results');
+  if (box) box.innerHTML = modResultsHtml();
+  try {
+    const res = await invoke('search_mods', { id: target.id, query: m.query, category: m.category || null, sort: m.sort, offset: m.offset });
+    if (seq !== searchSeq) return;
+    m.res = res;
+  } catch (e) {
+    if (seq !== searchSeq) return;
+    m.error = String(e);
+  }
+  const el = $('#mod-results');
+  if (el) {
+    el.innerHTML = modResultsHtml();
+    el.scrollTop = 0;
+  }
+}
+
+async function installMod(pid, title, instId) {
+  const m = S.mods;
+  m.installing.add(pid);
+  if ($('#mod-results')) $('#mod-results').innerHTML = modResultsHtml();
+  try {
+    const titles = await invoke('install_mod', { id: instId, projectId: pid });
+    const extra = titles.filter((t) => t !== title);
+    toast(`Zainstalowano ${title}${extra.length ? ` oraz ${extra.join(', ')}` : ''}.`, 'ok');
+    if (m.res && m.target === instId) m.res.installed = [...(m.res.installed ?? []), pid];
+  } catch (e) {
+    toast(String(e));
+  }
+  m.installing.delete(pid);
+  if ($('#mod-results')) $('#mod-results').innerHTML = modResultsHtml();
+  if (S.view === 'instance' && S.tab === 'mods') loadInstMods();
+}
+
+async function loadInstMods() {
+  const inst = selectedInstance();
+  if (!inst) return;
+  try {
+    S.instMods = await invoke('list_mods', { id: inst.id });
+  } catch (e) {
+    S.instMods = [];
+    toast(String(e));
+  }
+  const el = $('#inst-mods');
+  if (el) el.innerHTML = instModsHtml();
+}
+
+function instModsHtml() {
+  const list = S.instMods;
+  if (!list) return `<p class="empty-note">Ładowanie…</p>`;
+  if (!list.length) return `<p class="empty-note">Ta instancja nie ma jeszcze modów.</p>`;
+  return list
+    .map((mod) => {
+      const icon = mod.icon_url
+        ? `<img class="mod-icon sm" src="${esc(mod.icon_url)}" alt="" loading="lazy">`
+        : `<div class="mod-icon sm blank">${esc(mod.title[0] ?? '?')}</div>`;
+      const sub = [mod.version_number, mod.dependency ? 'wymagany przez inny mod' : null, mod.project_id ? null : 'dodany ręcznie']
+        .filter(Boolean)
+        .join(' · ');
+      return `<div class="mod-row ${mod.enabled ? '' : 'off'}">
+        ${icon}
+        <div class="mod-body"><b>${esc(mod.title)}</b><span>${esc(sub)}</span></div>
+        <label class="switch" title="${mod.enabled ? 'Wyłącz mod' : 'Włącz mod'}">
+          <input type="checkbox" data-action="mod-toggle" data-file="${esc(mod.filename)}" ${mod.enabled ? 'checked' : ''}><i></i>
+        </label>
+        <button class="icon-btn" data-action="mod-remove" data-file="${esc(mod.filename)}" data-title="${esc(mod.title)}" title="Usuń mod" aria-label="Usuń ${esc(mod.title)}">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
+        </button>
+      </div>`;
+    })
+    .join('');
 }
 
 function logHtml() {
@@ -283,7 +491,7 @@ function render() {
   document.querySelectorAll('.nav button').forEach((b) => {
     b.classList.toggle('on', b.dataset.view === S.view || (S.view === 'instance' && b.dataset.view === 'instances'));
   });
-  const v = S.view === 'home' ? viewHome() : S.view === 'instances' ? viewInstances() : viewInstance();
+  const v = S.view === 'home' ? viewHome() : S.view === 'instances' ? viewInstances() : S.view === 'mods' ? viewMods() : viewInstance();
   $('#view').innerHTML = v;
   renderAccount();
   const log = $('#log');
@@ -453,10 +661,34 @@ async function act(el) {
   const a = el.dataset.action;
   const id = el.dataset.id;
   switch (a) {
-    case 'go': S.view = el.dataset.view; render(); break;
+    case 'go':
+      S.view = el.dataset.view;
+      render();
+      if (S.view === 'mods' && !S.mods.res) runModSearch();
+      break;
     case 'select': S.selected = id; render(); break;
     case 'open': S.selected = id; S.view = 'instance'; S.tab = 'overview'; render(); break;
-    case 'tab': S.tab = el.dataset.tab; render(); break;
+    case 'tab':
+      S.tab = el.dataset.tab;
+      if (S.tab === 'mods') S.instMods = null;
+      render();
+      if (S.tab === 'mods') loadInstMods();
+      break;
+    case 'mod-cat': S.mods.category = el.dataset.cat; S.mods.offset = 0; render(); runModSearch(); break;
+    case 'mod-page': S.mods.offset = Math.max(0, S.mods.offset + Number(el.dataset.dir) * 24); runModSearch(); break;
+    case 'mod-install': installMod(el.dataset.pid, el.dataset.title, S.mods.target); break;
+    case 'browse-mods': S.mods.target = id; S.mods.offset = 0; S.mods.res = null; S.view = 'mods'; render(); runModSearch(); break;
+    case 'folder-mods': invoke('open_folder', { id }).catch((e) => toast(String(e))); break;
+    case 'mod-remove': {
+      const inst = selectedInstance();
+      try {
+        await invoke('remove_mod', { id: inst.id, filename: el.dataset.file });
+        toast(`Usunięto ${el.dataset.title}.`, 'ok');
+        if (S.mods.target === inst.id) S.mods.res = null;
+      } catch (e) { toast(String(e)); }
+      loadInstMods();
+      break;
+    }
     case 'new': openNew(); break;
     case 'settings': openSettings(); break;
     case 'close-modal': closeModal(); break;
@@ -502,7 +734,25 @@ document.addEventListener('dblclick', (ev) => {
   const card = ev.target.closest('.card');
   if (card) act(Object.assign(document.createElement('i'), { dataset: { action: 'open', id: card.dataset.id } }));
 });
+let queryTimer;
+document.addEventListener('change', (ev) => {
+  const t = ev.target;
+  if (t.id === 'm-target') { S.mods.target = t.value; S.mods.offset = 0; render(); runModSearch(); }
+  if (t.id === 'm-sort') { S.mods.sort = t.value; S.mods.offset = 0; runModSearch(); }
+  if (t.dataset?.action === 'mod-toggle') {
+    const inst = selectedInstance();
+    invoke('set_mod_enabled', { id: inst.id, filename: t.dataset.file, enabled: t.checked })
+      .catch((e) => toast(String(e)))
+      .finally(loadInstMods);
+  }
+});
 document.addEventListener('input', (ev) => {
+  if (ev.target.id === 'm-query') {
+    S.mods.query = ev.target.value;
+    S.mods.offset = 0;
+    clearTimeout(queryTimer);
+    queryTimer = setTimeout(runModSearch, 300);
+  }
   if (ev.target.id === 'i-ram') $('#i-ram-val').textContent = `${(ev.target.value / 1024).toFixed(1)} GB`;
   if (ev.target.id === 'i-ram-on') $('#i-ram').disabled = !ev.target.checked;
 });
@@ -521,7 +771,9 @@ async function init() {
   S.log = await invoke('get_log');
   await refreshInstances();
   S.selected = S.instances[0]?.id ?? null;
+  if (location.hash === '#mody') S.view = 'mods';
   render();
+  if (S.view === 'mods') runModSearch();
 
   listen('status', (e) => { S.status = { ...S.status, ...e.payload }; render(); });
   listen('progress', (e) => { S.progress = e.payload; renderProgress(); });
@@ -558,6 +810,18 @@ function mockInvoke(cmd, args) {
     list_versions: { latest: '26.4.1', versions: [{ id: '26.4.1', kind: 'release' }, { id: '1.21.11', kind: 'release' }] },
     get_settings: { ram_mb: 4096, client_id: '', show_snapshots: false, show_old: false },
     skin_url: null,
+    list_mods: [
+      { filename: 'sodium-fabric-0.6.13.jar', enabled: true, title: 'Sodium', project_id: 'AANobbMI', version_number: '0.6.13', icon_url: null, dependency: false },
+      { filename: 'modmenu-17.0.1.jar', enabled: true, title: 'Mod Menu', project_id: 'mOgUt4GM', version_number: '17.0.1', icon_url: null, dependency: false },
+      { filename: 'iris-1.8.jar.disabled', enabled: false, title: 'Iris Shaders', project_id: 'YL57xq9U', version_number: '1.8.12', icon_url: null, dependency: false },
+      { filename: 'fabric-api-0.141.7.jar', enabled: true, title: 'Fabric API', project_id: 'P7dR8mSH', version_number: '0.141.7+1.21.11', icon_url: null, dependency: true },
+    ],
+    search_mods: { total_hits: 51, installed: ['AANobbMI'], hits: [
+      { project_id: 'AANobbMI', slug: 'sodium', title: 'Sodium', author: 'jellysquid3', downloads: 68000000, description: 'The fastest and most compatible rendering optimization mod for Minecraft.' },
+      { project_id: 'YL57xq9U', slug: 'iris', title: 'Iris Shaders', author: 'coderbot', downloads: 41000000, description: 'A modern shaders mod for Minecraft intended to be compatible with existing OptiFine shader packs.' },
+      { project_id: 'gvQqBUqZ', slug: 'lithium', title: 'Lithium', author: 'jellysquid3', downloads: 39000000, description: 'No-compromises game logic optimization mod.' },
+      { project_id: 'mOgUt4GM', slug: 'modmenu', title: 'Mod Menu', author: 'Prospector', downloads: 52000000, description: 'Adds a mod menu to view the list of mods you have installed.' },
+    ] },
   };
   return Promise.resolve(structuredClone(data[cmd] ?? null));
 }

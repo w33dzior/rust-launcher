@@ -9,6 +9,7 @@ mod install;
 mod instances;
 mod java;
 mod launch;
+mod modrinth;
 mod report;
 mod versions;
 
@@ -40,6 +41,11 @@ fn main() {
             commands::cancel_login,
             commands::logout,
             commands::skin_url,
+            commands::search_mods,
+            commands::install_mod,
+            commands::list_mods,
+            commands::set_mod_enabled,
+            commands::remove_mod,
         ])
         .run(tauri::generate_context!())
         .expect("Nie udało się uruchomić Rust Launchera");

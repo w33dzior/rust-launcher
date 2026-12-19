@@ -215,6 +215,52 @@ h1 { font-size: 40px; font-weight: 700; margin: 10px 0 6px; letter-spacing: -.01
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
 .danger-zone { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--line); }
 
+/* Mody */
+.btn.small { padding: 7px 14px; font-size: 14px; }
+.btn.done { background: rgba(99, 208, 143, .12); border-color: rgba(99, 208, 143, .35); color: var(--good); opacity: 1; }
+.mods-bar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+.mods-bar .target { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.mods-bar .target .select { width: 280px; }
+.mods-bar .search { flex: 1; position: relative; }
+.mods-bar .search svg { position: absolute; left: 13px; top: 50%; margin-top: -9px; color: var(--muted); }
+.mods-bar .search .input { padding-left: 40px; }
+.mods-bar .sort { width: 190px; }
+.mods-layout { flex: 1; display: grid; grid-template-columns: 190px 1fr; gap: 18px; min-height: 0; }
+.cats { display: flex; flex-direction: column; gap: 2px; overflow: auto; }
+.cats button { text-align: left; border: 0; background: none; padding: 8px 12px; border-radius: var(--r-sm); color: var(--muted); font-size: 14px; }
+.cats button:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
+.cats button.on { color: var(--text); background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.mod-results { overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+.mod {
+  display: grid; grid-template-columns: 64px 1fr auto; gap: 16px; align-items: center; padding: 14px 16px;
+  background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--line); border-radius: var(--r);
+}
+.mod h3 { margin: 0; font-size: 17px; }
+.mod .by { margin: 2px 0 6px; color: var(--muted); font-size: 13px; }
+.mod .desc { margin: 0; color: #c8cfdd; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mod-body { min-width: 0; }
+.mod-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.mod-icon { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: #222b40; image-rendering: pixelated; }
+.mod-icon.blank { display: grid; place-items: center; font-size: 26px; font-weight: 700; color: var(--muted); }
+.mod-icon.sm { width: 40px; height: 40px; border-radius: 9px; font-size: 17px; }
+.link { border: 0; background: none; padding: 0; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.link:hover { color: var(--text); }
+.pager { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 10px 0 4px; color: var(--muted); font-size: 14px; }
+.empty-mods { max-width: 560px; }
+.mod-list { overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.mod-row { display: grid; grid-template-columns: 40px 1fr auto auto; gap: 14px; align-items: center; padding: 8px 10px; border-radius: var(--r-sm); }
+.mod-row:hover { background: rgba(255, 255, 255, .04); }
+.mod-row .mod-body b { display: block; font-weight: 600; }
+.mod-row .mod-body span { color: var(--muted); font-size: 13px; }
+.mod-row.off .mod-icon, .mod-row.off .mod-body { opacity: .45; }
+.switch { position: relative; width: 40px; height: 22px; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.switch i { position: absolute; inset: 0; border-radius: 22px; background: rgba(255, 255, 255, .14); transition: background .15s; pointer-events: none; }
+.switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.switch input:checked + i { background: var(--accent); }
+.switch input:checked + i::after { transform: translateX(18px); }
+.switch input:focus-visible + i { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+
 /* ---------- Okna dialogowe ---------- */
 .overlay {
   position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
