@@ -12,7 +12,8 @@ Launcher do Minecraft: Java Edition. Zaplecze w Rust, interfejs w Tauri (HTML/CS
 - **Fabric**: instalacja loadera modów jednym kliknięciem
 - **Mody z Modrinth**: wyszukiwanie, kategorie, sortowanie i instalacja jednym kliknięciem razem z wymaganymi
   zależnościami (np. Fabric API); w instancji mody włączasz, wyłączasz i usuwasz (do `mods-usuniete`)
-- czas gry i liczba sesji dla każdej instancji
+- **Statystyki**: czas gry dziennie, podział na instancje, pora dnia, najdłuższa sesja, seria dni
+  z rzędu (zakresy 7/30/90 dni i cały czas); historia sesji w `sessions.jsonl`
 - tło karty z twojego najnowszego zrzutu ekranu z gry (F2), a bez zrzutów – pikselowy krajobraz
 - logowanie kontem Microsoft (device code), automatyczne odświeżanie sesji
 - lista wersji Mojang (wydania i snapshoty)

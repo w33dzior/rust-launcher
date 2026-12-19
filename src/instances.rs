@@ -158,12 +158,39 @@ pub fn remove(id: &str) -> Result<PathBuf> {
     Ok(target)
 }
 
+/// Jedna sesja gry – historia do statystyk (`sessions.jsonl`, jedna linia na sesję).
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Session {
+    pub instance: String,
+    pub start: u64,
+    pub end: u64,
+}
+
+fn sessions_file() -> PathBuf {
+    config::root().join("sessions.jsonl")
+}
+
 pub fn record_session(id: &str, started: u64) {
+    let end = now();
     if let Ok(mut inst) = get(id) {
-        inst.playtime_secs += now().saturating_sub(started);
+        inst.playtime_secs += end.saturating_sub(started);
         inst.sessions += 1;
         let _ = save(&inst);
     }
+    let line = serde_json::to_string(&Session { instance: id.to_string(), start: started, end }).unwrap_or_default();
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(sessions_file()) {
+        let _ = writeln!(f, "{line}");
+    }
+}
+
+/// Cała historia sesji (pomija uszkodzone linie).
+pub fn sessions() -> Vec<Session> {
+    std::fs::read_to_string(sessions_file())
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| serde_json::from_str(l).ok())
+        .collect()
 }
 
 pub fn mark_played(id: &str) {

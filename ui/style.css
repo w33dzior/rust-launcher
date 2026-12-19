@@ -261,6 +261,48 @@ h1 { font-size: 40px; font-weight: 700; margin: 10px 0 6px; letter-spacing: -.01
 .switch input:checked + i::after { transform: translateX(18px); }
 .switch input:focus-visible + i { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
 
+/* Statystyki */
+.stats-head { display: flex; align-items: center; gap: 20px; margin-bottom: 18px; }
+.stats-head .lead { flex: 1; margin: 0; max-width: none; }
+.seg-tabs { display: flex; gap: 4px; padding: 4px; border-radius: var(--r); background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(14px); }
+.seg-tabs button { border: 0; background: none; padding: 7px 14px; border-radius: var(--r-sm); color: var(--muted); font-size: 14px; }
+.seg-tabs button:hover { color: var(--text); }
+.seg-tabs button.on { background: rgba(255, 255, 255, .1); color: var(--text); font-weight: 500; }
+.stat-tiles { display: grid; grid-template-columns: 1.4fr repeat(5, 1fr); gap: 12px; margin-bottom: 14px; }
+.stat-tiles .stat { background: var(--glass); backdrop-filter: blur(16px); }
+.stat-tiles .stat .v { font-size: 24px; }
+.stat-tiles .stat.hero .v { font-size: 34px; }
+.chart-box { margin-bottom: 14px; }
+.chart-box h3 { margin-bottom: 14px; }
+.chart-box .hint + .chart, .chart-box .hint + .hbars, .chart-box .hint + .chart-empty { margin-top: -6px; }
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.stats-grid .chart-box { margin-bottom: 0; }
+
+.chart { padding-left: 44px; }
+.chart .plot { position: relative; }
+.chart .g { position: absolute; left: 0; right: 0; border-top: 1px solid rgba(255, 255, 255, .06); }
+.chart .g span { position: absolute; right: calc(100% + 8px); top: -8px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.chart .cols { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2px; align-items: end; }
+.chart .col { height: 100%; display: flex; align-items: flex-end; justify-content: center; cursor: default; }
+.chart .col i { display: block; width: 100%; max-width: 26px; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 0; }
+.chart .col i.zero { height: 0 !important; }
+.chart .col:hover i { background: var(--accent-hi); }
+.chart .col:hover { background: rgba(255, 255, 255, .04); border-radius: 4px; }
+.chart .xlabels { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2px; margin-top: 8px; border-top: 1px solid rgba(255, 255, 255, .16); padding-top: 6px; }
+.chart .xlabels span { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: visible; text-align: center; }
+.chart-empty { display: grid; place-items: center; color: var(--muted); font-size: 14px; border: 1px dashed var(--line-strong); border-radius: var(--r); }
+.hbars { display: flex; flex-direction: column; gap: 10px; }
+.hrow { display: grid; grid-template-columns: minmax(90px, 160px) 1fr auto; gap: 12px; align-items: center; font-size: 14px; }
+.hrow .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hrow .v { color: var(--muted); font-variant-numeric: tabular-nums; }
+.hrow .track { height: 12px; }
+.hrow .track i { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+.hrow:hover .track i { background: var(--accent-hi); }
+#tip {
+  position: fixed; z-index: 40; pointer-events: none; padding: 6px 10px; border-radius: 8px; font-size: 13px;
+  background: #0b111e; border: 1px solid var(--line-strong); color: var(--text); white-space: nowrap; box-shadow: 0 8px 20px rgba(0, 0, 0, .4);
+}
+
 /* ---------- Okna dialogowe ---------- */
 .overlay {
   position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;

@@ -1,4 +1,5 @@
 import { landscape } from './art.js';
+import { RANGES, compute, dayBars, hourBars, instanceRows, fmtHours } from './stats.js';
 
 // ---------- Most do Rusta (albo dane przykładowe w zwykłej przeglądarce) ----------
 const T = window.__TAURI__;
@@ -19,6 +20,9 @@ const S = {
   mods: { target: null, query: '', category: '', sort: 'relevance', offset: 0, res: null, loading: false, error: '', installing: new Set() },
   // Mody zainstalowane w otwartej instancji
   instMods: null,
+  // Historia sesji do statystyk
+  sessions: [],
+  statsRange: '30',
 };
 
 const CATEGORIES = [
@@ -223,6 +227,8 @@ function viewInstance() {
         <div class="stat"><div class="k">Ostatnio grano</div><div class="v">${fmtAgo(inst.last_played)}</div></div>
         <div class="stat"><div class="k">Utworzono</div><div class="v" style="font-size:18px">${fmtDate(inst.created)}</div></div>
       </div>
+      <h3 style="margin:24px 0 16px">Ostatnie 30 dni</h3>
+      ${dayBars(compute(S.sessions, S.instances, '30', inst.id).days, 140)}
     </div>`;
   } else if (S.tab === 'mods') {
     body = `<div class="box tab-body">
@@ -267,6 +273,53 @@ function viewInstance() {
     <div class="tabs">${tabs}</div>
     ${body}
   </section>`;
+}
+
+// ---------- Statystyki ----------
+function viewStats() {
+  const inst = selectedInstance();
+  if (inst) setBackground(cover(inst));
+  const r = S.statsRange;
+  const st = compute(S.sessions, S.instances, r);
+  const ranges = RANGES.map(
+    ([k, l]) => `<button class="${r === k ? 'on' : ''}" data-action="stats-range" data-range="${k}" aria-pressed="${r === k}">${l}</button>`,
+  ).join('');
+  const dayTitle = r === 'all' ? 'Czas gry dziennie, ostatnie 90 dni' : 'Czas gry dziennie';
+  const note = st.hasHistory
+    ? ''
+    : `<p class="hint">Wykresy zapełnią się po pierwszej sesji w tej wersji launchera. Wcześniejszy czas gry jest wliczony w „Cały czas”.</p>`;
+  return `<section class="page">
+    <h1>Statystyki</h1>
+    <div class="stats-head">
+      <p class="lead">Ile i kiedy grasz, we wszystkich instancjach.</p>
+      <div class="seg-tabs" role="group" aria-label="Zakres czasu">${ranges}</div>
+    </div>
+    ${note}
+    <div class="stat-tiles">
+      <div class="stat hero"><div class="k">Czas gry</div><div class="v">${fmtHours(st.total)}</div></div>
+      <div class="stat"><div class="k">Sesje</div><div class="v">${st.sessions}</div></div>
+      <div class="stat"><div class="k">Średnia sesja</div><div class="v">${fmtHours(st.avg)}</div></div>
+      <div class="stat"><div class="k">Najdłuższa sesja</div><div class="v">${fmtHours(st.longest)}</div></div>
+      <div class="stat"><div class="k">Dni z grą</div><div class="v">${st.daysPlayed}</div></div>
+      <div class="stat"><div class="k">Seria dni z rzędu</div><div class="v">${st.streak}</div></div>
+    </div>
+    <div class="box chart-box">
+      <h3>${dayTitle}</h3>
+      ${dayBars(st.days, 190)}
+    </div>
+    <div class="stats-grid">
+      <div class="box chart-box"><h3>Instancje</h3><p class="hint">Czas gry w każdej instancji</p>${instanceRows(st.instances)}</div>
+      <div class="box chart-box"><h3>Pora dnia</h3><p class="hint">O której godzinie grasz najczęściej</p>${hourBars(st.hours)}</div>
+    </div>
+  </section>`;
+}
+
+async function refreshSessions() {
+  try {
+    S.sessions = await invoke('get_sessions');
+  } catch {
+    S.sessions = [];
+  }
 }
 
 // ---------- Mody ----------
@@ -491,7 +544,7 @@ function render() {
   document.querySelectorAll('.nav button').forEach((b) => {
     b.classList.toggle('on', b.dataset.view === S.view || (S.view === 'instance' && b.dataset.view === 'instances'));
   });
-  const v = S.view === 'home' ? viewHome() : S.view === 'instances' ? viewInstances() : S.view === 'mods' ? viewMods() : viewInstance();
+  const v = S.view === 'home' ? viewHome() : S.view === 'instances' ? viewInstances() : S.view === 'mods' ? viewMods() : S.view === 'stats' ? viewStats() : viewInstance();
   $('#view').innerHTML = v;
   renderAccount();
   const log = $('#log');
@@ -674,6 +727,7 @@ async function act(el) {
       render();
       if (S.tab === 'mods') loadInstMods();
       break;
+    case 'stats-range': S.statsRange = el.dataset.range; render(); break;
     case 'mod-cat': S.mods.category = el.dataset.cat; S.mods.offset = 0; render(); runModSearch(); break;
     case 'mod-page': S.mods.offset = Math.max(0, S.mods.offset + Number(el.dataset.dir) * 24); runModSearch(); break;
     case 'mod-install': installMod(el.dataset.pid, el.dataset.title, S.mods.target); break;
@@ -734,6 +788,20 @@ document.addEventListener('dblclick', (ev) => {
   const card = ev.target.closest('.card');
   if (card) act(Object.assign(document.createElement('i'), { dataset: { action: 'open', id: card.dataset.id } }));
 });
+// Podpowiedzi nad słupkami wykresów
+document.addEventListener('mouseover', (ev) => {
+  const el = ev.target.closest('[data-tip]');
+  const tip = $('#tip');
+  if (!el) { tip.hidden = true; return; }
+  tip.textContent = el.dataset.tip;
+  tip.hidden = false;
+  const r = el.getBoundingClientRect();
+  const w = tip.offsetWidth;
+  tip.style.left = `${Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2))}px`;
+  tip.style.top = `${Math.max(8, r.top - tip.offsetHeight - 8)}px`;
+});
+document.addEventListener('mouseleave', () => ($('#tip').hidden = true));
+
 let queryTimer;
 document.addEventListener('change', (ev) => {
   const t = ev.target;
@@ -770,8 +838,10 @@ async function init() {
   S.status = await invoke('get_status');
   S.log = await invoke('get_log');
   await refreshInstances();
+  await refreshSessions();
   S.selected = S.instances[0]?.id ?? null;
   if (location.hash === '#mody') S.view = 'mods';
+  if (location.hash === '#statystyki') S.view = 'stats';
   render();
   if (S.view === 'mods') runModSearch();
 
@@ -779,7 +849,7 @@ async function init() {
   listen('progress', (e) => { S.progress = e.payload; renderProgress(); });
   listen('device', (e) => showDevice(e.payload));
   listen('error', (e) => toast(e.payload));
-  listen('instances-changed', async () => { await refreshInstances(); render(); });
+  listen('instances-changed', async () => { await refreshInstances(); await refreshSessions(); render(); });
   listen('log', (e) => {
     S.log.push(e.payload);
     if (S.log.length > 5000) S.log.splice(0, 1000);
@@ -795,6 +865,23 @@ async function init() {
 init();
 
 // ---------- Dane przykładowe do podglądu w przeglądarce (bez Tauri) ----------
+function mockSessions(now) {
+  // Przykładowa (zmyślona) historia tylko do podglądu wyglądu
+  const ids = ['survival', 'survival', 'czysty-26', 'budowanie'];
+  const out = [];
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let d = 40; d >= 0; d--) {
+    if (rnd() < 0.35) continue;
+    const day = new Date(Date.now() - d * 86400000);
+    const hour = rnd() < 0.7 ? 17 + Math.floor(rnd() * 5) : 10 + Math.floor(rnd() * 5);
+    const start = Math.floor(new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, Math.floor(rnd() * 60)).getTime() / 1000);
+    const end = Math.min(now, start + Math.floor((20 + rnd() * 160) * 60));
+    if (end > start) out.push({ instance: ids[Math.floor(rnd() * ids.length)], start, end });
+  }
+  return out;
+}
+
 function mockInvoke(cmd, args) {
   const now = Math.floor(Date.now() / 1000);
   const data = {
@@ -810,6 +897,7 @@ function mockInvoke(cmd, args) {
     list_versions: { latest: '26.4.1', versions: [{ id: '26.4.1', kind: 'release' }, { id: '1.21.11', kind: 'release' }] },
     get_settings: { ram_mb: 4096, client_id: '', show_snapshots: false, show_old: false },
     skin_url: null,
+    get_sessions: mockSessions(now),
     list_mods: [
       { filename: 'sodium-fabric-0.6.13.jar', enabled: true, title: 'Sodium', project_id: 'AANobbMI', version_number: '0.6.13', icon_url: null, dependency: false },
       { filename: 'modmenu-17.0.1.jar', enabled: true, title: 'Mod Menu', project_id: 'mOgUt4GM', version_number: '17.0.1', icon_url: null, dependency: false },

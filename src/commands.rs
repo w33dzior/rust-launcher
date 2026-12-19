@@ -99,6 +99,11 @@ pub fn list_instances() -> Vec<Instance> {
 }
 
 #[tauri::command]
+pub fn get_sessions() -> Vec<instances::Session> {
+    instances::sessions()
+}
+
+#[tauri::command]
 pub fn instance_cover(id: String) -> Option<String> {
     instances::cover(&id)
 }

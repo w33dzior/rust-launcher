@@ -30,6 +30,7 @@ fn main() {
             commands::list_versions,
             commands::list_instances,
             commands::instance_cover,
+            commands::get_sessions,
             commands::create_instance,
             commands::update_instance,
             commands::delete_instance,
