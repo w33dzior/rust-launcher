@@ -76,40 +76,8 @@
   .btn-plain { color: var(--ink); text-decoration: underline; text-underline-offset: 5px; padding-left: 8px; }
   .meta { font-size: 15px; margin-top: 18px; opacity: .8; }
 
-  /* Makieta okna launchera (wiernie wg egui) */
-  .window {
-    background: #1b1b1b; color: #cfcfcf; font-family: "Segoe UI", system-ui, sans-serif; font-size: 13px;
-    box-shadow: 0 0 0 4px var(--ink), 12px 12px 0 4px rgba(19,32,43,.25);
-  }
-  .w-title { display: flex; justify-content: space-between; padding: 8px 12px; background: #262626; font-size: 12px; }
-  .w-title span:last-child { letter-spacing: 8px; color: #888; }
-  .w-top { display: flex; align-items: center; padding: 10px 12px; border-bottom: 1px solid #333; }
-  .w-top b { font-size: 16px; color: #e8e8e8; font-weight: 600; }
-  .w-top .acc { margin-left: auto; color: #90ee90; font-weight: 600; }
-  .w-body { padding: 12px; }
-  .w-row { display: flex; gap: 10px; align-items: center; }
-  .w-select { flex: 1; background: #2a2a2a; padding: 6px 8px; display: flex; justify-content: space-between; }
-  .w-play { background: #2e7d32; color: #fff; font-size: 19px; font-weight: 700; padding: 9px 30px; min-width: 150px; text-align: center; }
-  .w-bar { height: 18px; background: #2a2a2a; margin: 12px 0; position: relative; overflow: hidden; }
-  .w-bar i { position: absolute; inset: 0; background: #3d6fb5; transform-origin: left; transform: scaleX(1); }
-  .w-bar span { position: relative; font-size: 11px; padding-left: 8px; line-height: 18px; color: #fff; }
-  .w-log { background: #141414; font-family: Consolas, "Courier New", monospace; font-size: 11.5px; padding: 10px; height: 132px; color: #a9a9a9; }
-  .w-log div:last-child { color: #90ee90; }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .w-bar i { animation: fill 4.2s steps(28, end) .6s both; }
-    .w-log div { animation: appear .01s both; }
-    .w-log div:nth-child(1) { animation-delay: .3s; }
-    .w-log div:nth-child(2) { animation-delay: 1.2s; }
-    .w-log div:nth-child(3) { animation-delay: 2.2s; }
-    .w-log div:nth-child(4) { animation-delay: 3.2s; }
-    .w-log div:nth-child(5) { animation-delay: 5s; }
-    .w-play .ready { animation: appear .01s 5s both; }
-    @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-    @keyframes appear { from { visibility: hidden; } to { visibility: visible; } }
-  }
-  .w-play { position: relative; }
-  .w-play .ready { position: absolute; inset: 0; display: grid; place-items: center; background: #2e7d32; }
+  /* Zrzut ekranu launchera */
+  .shot { display: block; width: 100%; height: auto; image-rendering: auto; box-shadow: 0 0 0 4px var(--ink), 12px 12px 0 4px rgba(19,32,43,.25); }
 
   /* Trawa: cienki pas */
   .grass { background: var(--grass); height: 40px; position: relative; --next: var(--dirt); }
@@ -187,24 +155,7 @@
       <p class="meta">Windows 10 i 11, 64-bit. Plik ma 8 MB. Potrzebujesz kupionej gry Minecraft: Java Edition.</p>
     </div>
 
-    <div class="window" aria-hidden="true">
-      <div class="w-title"><span>Rust Launcher</span><span>– ▢ ✕</span></div>
-      <div class="w-top"><b>Rust Launcher</b><span class="acc">Steve</span></div>
-      <div class="w-body">
-        <div class="w-row">
-          <div class="w-select"><span>1.21.11</span><span>▾</span></div>
-          <div class="w-play"><span class="busy">CZEKAJ…</span><span class="ready">GRAJ</span></div>
-        </div>
-        <div class="w-bar"><i></i><span>Assety (3876/3876)</span></div>
-        <div class="w-log">
-          <div>Przygotowuję wersję 1.21.11…</div>
-          <div>Java (java-runtime-delta): pobieranie 412 plików…</div>
-          <div>Biblioteki: pobieranie 76 plików…</div>
-          <div>Assety: pobieranie 3876 plików…</div>
-          <div>Uruchamiam Minecraft 1.21.11 jako Steve…</div>
-        </div>
-      </div>
-    </div>
+    <img class="shot" src="screenshot.png" width="960" height="651" alt="Okno Rust Launchera: wybór wersji gry, ostatnie zdarzenia, pasek postępu i przycisk Graj">
   </div>
   <div class="edge"></div>
 </header>
