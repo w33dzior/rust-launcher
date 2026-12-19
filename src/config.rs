@@ -9,10 +9,14 @@ pub fn root() -> PathBuf {
         .join(".rustlauncher")
 }
 
+/// Client ID aplikacji Rust Launcher zarejestrowanej w Azure.
+/// Nie jest tajny: każdy launcher ma swój wbudowany w program.
+pub const DEFAULT_CLIENT_ID: &str = "7031958b-2e6d-4288-a299-2600c3321ddc";
+
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct Config {
-    /// Client ID aplikacji z Azure (wymagany do logowania Microsoft)
+    /// Własny Client ID z Azure (opcjonalnie; pusty = wbudowany)
     pub client_id: String,
     pub ram_mb: u32,
     pub show_snapshots: bool,
@@ -32,6 +36,16 @@ impl Default for Config {
     }
 }
 
+impl Config {
+    /// Client ID używany do logowania: własny, jeśli ustawiony, inaczej wbudowany.
+    pub fn client_id(&self) -> String {
+        match self.client_id.trim() {
+            "" => DEFAULT_CLIENT_ID.to_string(),
+            own => own.to_string(),
+        }
+    }
+}
+
 pub fn load_json<T: DeserializeOwned>(name: &str) -> Option<T> {
     let text = std::fs::read_to_string(root().join(name)).ok()?;
     serde_json::from_str(&text).ok()
@@ -47,4 +61,22 @@ pub fn save_json<T: Serialize>(name: &str, value: &T) {
 
 pub fn remove_file(name: &str) {
     let _ = std::fs::remove_file(root().join(name));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn client_id_falls_back_to_builtin() {
+        let mut cfg = Config::default();
+        assert_eq!(cfg.client_id(), DEFAULT_CLIENT_ID);
+        cfg.client_id = "   ".into();
+        assert_eq!(cfg.client_id(), DEFAULT_CLIENT_ID);
+        cfg.client_id = " abc ".into();
+        assert_eq!(cfg.client_id(), "abc");
+        // Stary config.json bez pola client_id też działa
+        let old: Config = serde_json::from_str(r#"{"ram_mb":2048}"#).unwrap();
+        assert_eq!(old.client_id(), DEFAULT_CLIENT_ID);
+    }
 }

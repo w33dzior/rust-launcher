@@ -90,11 +90,7 @@ impl App {
     }
 
     fn login(&mut self) {
-        let client_id = self.cfg.client_id.trim().to_string();
-        if client_id.is_empty() {
-            self.tab = Tab::Settings;
-            return;
-        }
+        let client_id = self.cfg.client_id();
         let (http, rep) = (self.http.clone(), self.rep.clone());
         rep.with(|s| s.busy = true);
         self.login_task = Some(self.rt.spawn(async move {
@@ -331,17 +327,9 @@ impl App {
             ui.add_space(6.0);
             ui.label(RichText::new("Zaloguj się kontem Microsoft, na którym masz Minecraft: Java Edition.").color(MUTED));
             ui.add_space(28.0);
-            if self.cfg.client_id.trim().is_empty() {
-                ui.label(RichText::new("Najpierw wpisz Client ID z Azure w ustawieniach.").color(ORE));
-                ui.add_space(10.0);
-                if big_button(ui, "Otwórz ustawienia", true, vec2(300.0, 58.0), 22.0).clicked() {
-                    self.tab = Tab::Settings;
-                }
-            } else {
-                let text = if snap.busy { "Logowanie…" } else { "Zaloguj kontem Microsoft" };
-                if big_button(ui, text, !snap.busy, vec2(360.0, 62.0), 22.0).clicked() {
-                    *action = Some(Action::Login);
-                }
+            let text = if snap.busy { "Logowanie…" } else { "Zaloguj kontem Microsoft" };
+            if big_button(ui, text, !snap.busy, vec2(360.0, 62.0), 22.0).clicked() {
+                *action = Some(Action::Login);
             }
             if let Some(err) = snap.recent.iter().rev().find(|l| l.starts_with("BŁĄD")) {
                 ui.add_space(22.0);
@@ -356,19 +344,6 @@ impl App {
     fn settings_tab(&mut self, ui: &mut egui::Ui, action: &mut Option<Action>) {
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             let mut changed = false;
-            section(ui, "Konto Microsoft", "Client ID twojej aplikacji z Azure. Bez niego logowanie nie zadziała.", |ui| {
-                ui.horizontal(|ui| {
-                    changed |= ui
-                        .add(
-                            egui::TextEdit::singleline(&mut self.cfg.client_id)
-                                .desired_width(380.0)
-                                .font(egui::TextStyle::Monospace)
-                                .hint_text("00000000-0000-0000-0000-000000000000"),
-                        )
-                        .changed();
-                    ui.hyperlink_to("Jak go zdobyć?", format!("{REPO_URL}#readme"));
-                });
-            });
             section(ui, "Pamięć RAM", "Większość wersji działa dobrze z 4–6 GB. Duże paczki modów potrzebują więcej.", |ui| {
                 changed |= ui
                     .add(
@@ -398,6 +373,23 @@ impl App {
                     }
                 });
             });
+            egui::CollapsingHeader::new(RichText::new("Zaawansowane").color(MUTED))
+                .id_salt("advanced")
+                .show(ui, |ui| {
+                    ui.label(RichText::new("Własny Client ID z Azure. Zostaw puste, żeby używać wbudowanego.").color(MUTED));
+                    ui.horizontal(|ui| {
+                        changed |= ui
+                            .add(
+                                egui::TextEdit::singleline(&mut self.cfg.client_id)
+                                    .desired_width(380.0)
+                                    .font(egui::TextStyle::Monospace)
+                                    .hint_text(config::DEFAULT_CLIENT_ID),
+                            )
+                            .changed();
+                        ui.hyperlink_to("Po co to?", format!("{REPO_URL}#readme"));
+                    });
+                });
+            ui.add_space(12.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new(format!("Rust Launcher {}", env!("CARGO_PKG_VERSION"))).color(MUTED).small());
                 ui.hyperlink_to(RichText::new("GitHub").small(), REPO_URL);

@@ -75,7 +75,7 @@ async fn ensure_account(client: &Client, cfg: &Config, rep: &Reporter) -> Result
         return Ok(account);
     }
     rep.log("Odświeżam sesję…");
-    let ms = auth::refresh(client, &cfg.client_id, &account.refresh_token).await?;
+    let ms = auth::refresh(client, &cfg.client_id(), &account.refresh_token).await?;
     let account = auth::minecraft_login(client, ms).await?;
     config::save_json("account.json", &account);
     rep.with(|s| s.account = Some(account.clone()));

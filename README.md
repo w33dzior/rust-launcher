@@ -16,13 +16,19 @@ Prosty launcher do Minecraft: Java Edition napisany w Rust (egui).
 
 Dane trzyma w `%APPDATA%\.rustlauncher` (świat i opcje gry w `minecraft\`).
 
-## Logowanie – Client ID z Azure (jednorazowo)
-1. Wejdź na https://portal.azure.com → **App registrations** → **New registration**.
-2. Nazwa dowolna, typ kont: **Personal Microsoft accounts only**.
-3. W **Authentication** włącz **Allow public client flows** = Yes.
-4. Skopiuj **Application (client) ID** i wklej w launcherze: *Ustawienia → Client ID*.
-5. Nowe aplikacje muszą zostać zatwierdzone przez Mojang do API Minecrafta:
-   https://aka.ms/mce-reviewappid – do czasu zatwierdzenia logowanie kończy się błędem 403.
+## Logowanie
+Gracz niczego nie konfiguruje: klika **Zaloguj kontem Microsoft** i wpisuje kod na stronie Microsoftu.
+Client ID aplikacji jest wbudowany w launcher (`DEFAULT_CLIENT_ID` w `src/config.rs`) – nie jest tajny,
+każdy launcher ma swój.
+
+Jeśli logowanie kończy się błędem **403**, Mojang nie zatwierdził jeszcze tego Client ID w API Minecrafta.
+Po zatwierdzeniu zacznie działać u wszystkich bez aktualizacji launchera.
+
+### Własna kompilacja z własnym Client ID (tylko dla forków)
+1. https://portal.azure.com → **Rejestracje aplikacji** → **Nowa rejestracja**, typ kont: **Tylko konta osobiste**.
+2. **Uwierzytelnianie** → **Zezwalaj na przepływy klientów publicznych** = Tak.
+3. Wpisz swój identyfikator aplikacji w `DEFAULT_CLIENT_ID` albo w launcherze: *Ustawienia → Zaawansowane*.
+4. Złóż wniosek o dostęp do API Minecrafta: https://aka.ms/mce-reviewappid
 
 ## Budowanie
 ```powershell
